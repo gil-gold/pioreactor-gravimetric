@@ -1,0 +1,10 @@
+dataset_name: gravimetric_reservoir_mass
+display_name: "Gravimetric: bottle weight"
+description: "Weight of the media bottle over time (g, bottle included), from quiet 60 s windows. Moments when the bottle was moving are skipped, not written as 0."
+source: pioreactor_gravimetric
+table: gravimetric_reservoir_mass
+default_order_by: timestamp
+has_experiment: true
+has_unit: true
+timestamp_columns:
+  - timestamp

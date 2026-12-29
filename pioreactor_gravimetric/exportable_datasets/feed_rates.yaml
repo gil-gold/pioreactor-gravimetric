@@ -1,0 +1,10 @@
+dataset_name: gravimetric_feed_rates
+display_name: "Gravimetric: D as shown"
+description: "What the card said at the time, one row every 15 min and after every dose: status, effective D, its uncertainty, set D, mean dose, doses used, and the settings then. Empty D = no D was shown (see status), never 0."
+source: pioreactor_gravimetric
+table: gravimetric_d_log
+default_order_by: timestamp
+has_experiment: true
+has_unit: true
+timestamp_columns:
+  - timestamp

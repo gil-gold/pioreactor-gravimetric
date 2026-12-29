@@ -1,0 +1,10 @@
+dataset_name: gravimetric_doses
+display_name: "Gravimetric: doses"
+description: "One row per run of the media pump: the volume that left the bottle by weight (measured_ml), the volume Pioreactor reports (reported_ml), and why a dose was refused or left out of D (reason). A refused dose has an empty measured_ml, never 0."
+source: pioreactor_gravimetric
+table: gravimetric_doses
+default_order_by: timestamp
+has_experiment: true
+has_unit: true
+timestamp_columns:
+  - timestamp

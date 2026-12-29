@@ -1,0 +1,34 @@
+# Optional. To see the waste scale in the UI, copy this file on the leader to
+# ~/.pioreactor/ui/jobs/ . It is not installed there by default, so that Pioreactors without a waste
+# scale do not get empty rows.
+display_name: Waste scale
+job_name: gravimetric_waste
+display: true
+source: pioreactor_gravimetric
+description: Weighs the waste bottle (optional second scale). Reads only; it never runs a pump.
+published_settings:
+  - key: card_status
+    label: "Waste scale: status"
+    type: string
+    display: true
+    editable: false
+  - key: card_rate
+    label: "Waste scale: out (mL/h, mean ± SE)"
+    type: string
+    display: true
+    editable: false
+  - key: card_dose
+    label: "Waste scale: mean per dose (mL)"
+    type: string
+    display: true
+    editable: false
+  - key: card_weight
+    label: "Waste scale: bottle weight (g)"
+    type: string
+    display: true
+    editable: false
+  - key: measurement_status
+    label: "Status code"
+    type: string
+    display: false
+    editable: false

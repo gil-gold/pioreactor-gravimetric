@@ -1,0 +1,10 @@
+dataset_name: gravimetric_effective_d
+display_name: "Gravimetric: effective D"
+description: "The line of the chart: one row per dose, computed from all the stored doses with the averaging window that is set now. Effective D, uncertainty (1 standard error, %), set D, doubling time (steady state only), mean dose and doses used. Empty D = not enough good doses (see status), never 0."
+source: pioreactor_gravimetric
+table: gravimetric_d_points
+default_order_by: timestamp
+has_experiment: true
+has_unit: true
+timestamp_columns:
+  - timestamp

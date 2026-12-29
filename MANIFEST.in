@@ -1,0 +1,7 @@
+include LICENSE CHANGELOG.md example_config.json
+include pioreactor_gravimetric/additional_sql.sql
+include pioreactor_gravimetric/additional_config.ini
+include pioreactor_gravimetric/post_install.sh
+recursive-include pioreactor_gravimetric/ui *.yaml
+recursive-include pioreactor_gravimetric/optional_ui *.yaml
+recursive-include pioreactor_gravimetric/exportable_datasets *.yaml

@@ -1,0 +1,10 @@
+dataset_name: gravimetric_in_out
+display_name: "Gravimetric: media in vs waste out"
+description: "Only with the optional waste scale: per exchange, the volume that left the media bottle and the volume that reached the waste bottle, by weight. The difference is mostly evaporation, sampling and measurement error, not a pump error, and it is not used for D."
+source: pioreactor_gravimetric
+table: gravimetric_in_out
+default_order_by: timestamp
+has_experiment: true
+has_unit: true
+timestamp_columns:
+  - timestamp

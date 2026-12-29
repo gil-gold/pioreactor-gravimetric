@@ -1,0 +1,10 @@
+dataset_name: gravimetric_events
+display_name: "Gravimetric: events"
+description: "Bottle changes and changes of the set D, one row each. Columns that do not apply to an event are empty. The effective D starts again at every change of the set D."
+source: pioreactor_gravimetric
+table: gravimetric_events
+default_order_by: timestamp
+has_experiment: true
+has_unit: true
+timestamp_columns:
+  - timestamp
