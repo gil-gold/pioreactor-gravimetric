@@ -59,6 +59,7 @@ def _stub_pioreactor(monkeypatch, running=False):
     C = importlib.import_module('pioreactor_gravimetric.calibration')
     S = importlib.import_module('pioreactor_gravimetric.calibration_session')
     cfg = {'serial_port': '/dev/x', 'device_id': 'scale-01', 'counts_per_g': K, 'zero_counts': 0}
+    monkeypatch.setattr(S, '_is_new', lambda path: False)            # a set-up scale, whatever this computer has in its home
     monkeypatch.setattr(S, '_scale_config', lambda *a: ('/tmp/config.json', dict(cfg)))
     monkeypatch.setattr(C, 'update_config_file', lambda *a: 'updated')
     return C, S
