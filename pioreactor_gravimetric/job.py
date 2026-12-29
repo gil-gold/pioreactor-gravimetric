@@ -25,7 +25,7 @@ class ScaleSilent(OSError):
     """The port is open but no sample arrived for no_data_s (hung Arduino/HX711)."""
 
 BOUNDS={'culture_volume_ml':(1.,10000.),'d_window_hours':(.25,48.)}     # values typed in the UI
-LABEL={'culture_volume_ml':'Scale setting: culture volume for D','d_window_hours':'Scale: averaging time for D'}   # as on the card
+LABEL={'culture_volume_ml':'Media scale: culture volume for D','d_window_hours':'Media scale: averaging time'}   # as on the card
 def _bounded(value,name,lo,hi):
     v=float(value)
     if not math.isfinite(v) or not lo<=v<=hi:
@@ -579,14 +579,17 @@ class GravimetricFeed(BackgroundJobContrib):
         ok=r['status']=='ok';d=r['effective_d_h'];u=r['uncertainty_pct'];n=r['doses']
         dec=4 if ok and d<1 else 3
         self._set('effective_d_h',round(d,6) if ok else None)
-        self._set('card_d',f'{d:.{dec}f} \u00b1 {d*u/100:.{dec}f}' if ok else None)
+        # measured and target D in one field (user, 29.12). The +- is the SD of the doses, as D: how much the feed varies from
+        # dose to dose. No-break spaces: the card breaks the line only before the target. How sure the mean is (standard error) decides whether D is shown at all, and is in the Export.
+        target=f'(target\u00a0{sd:.4f})' if sd else ''
+        self._set('card_d',(f"{d:.{dec}f}\u00a0\u00b1\u00a0{d*r['sd_ml']/r['mean_ml']:.{dec}f} "+target).strip() if ok else f'\u2014 {target}' if target else None)
         self._set('card_vs_set',None if not sd else (f'{sd:.4f}'+(f' ({100*(d/sd-1):+.0f} %)' if ok else '')).replace('-','\u2212'))
         self._set('card_doubling',f'{math.log(2)/d:.1f} \u00b1 {math.log(2)/d*u/100:.1f}' if ok else None)
         ml=self._exchange_ml;enough=n>=3
         self._set('card_dose',(f"{r['mean_ml']:.3f}"+(f', set {ml:.3f}' if self._finite(ml) and ml>0 else '')) if enough else None)
         self._set('card_dose_sd',f"{r['sd_ml']:.3f}" if enough else None)
         h=r['hours'];part=f'{h:.0f} h' if r['window_h']>=1 else f'{60*h:.0f} min'   # less than the averaging time at first
-        self._set('card_basis',f"{n} of {r['doses_total']} in {part}" if r['doses_total'] else None)
+        self._set('card_basis',(f'{n}' if n==r['doses_total'] else f"{n} of {r['doses_total']}")+f' doses in {part}' if r['doses_total'] else None)
 
     def _publish_record(self,suffix,rec):
         self.publish(f'pioreactor/{self.unit}/{self.experiment}/{self.job_name}/{suffix}',json.dumps(rec,separators=(',',':')),qos=1)

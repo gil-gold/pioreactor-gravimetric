@@ -16,7 +16,7 @@ def running():
 
 def test_a_window_too_long_for_the_data_hides_d_at_once_and_a_short_one_brings_it_back():
     r = running(); r.j.set_d_window_hours(12); r.run(3)
-    assert r.j.measurement_status == 'collecting' and r.j.card_status == 'Wait, 1.3 of 6 h' and r.j.effective_d_h is None and r.j.card_d is None
+    assert r.j.measurement_status == 'collecting' and r.j.card_status == 'Wait, 1.3 of 6 h' and r.j.effective_d_h is None and r.j.card_d.startswith('\u2014 (target')
     live = [(t, json.loads(p)) for t, p, _ in r.j.sent if t.endswith('/dilution') and 'Set D' not in t]; assert round(live[-1][1]['d_h'] * 1e7) % 100 == 5      # the mark: the line stops
     n = len(r.summaries()); r.j.set_d_window_hours(1); r.run(3)
     s = r.summaries(); assert len(s) == n + 1 and s[-1]['status'] == 'ok' and r.j.effective_d_h is not None

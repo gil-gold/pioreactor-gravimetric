@@ -7,6 +7,7 @@ from test_job_contract import PKG, _job
 from test_restart_continues_d import BASE, CYC, fresh
 
 MINUS, PM, MAX = '\u2212', '\u00b1', 22
+NB = '\u00a0'
 
 
 def ui():
@@ -32,38 +33,38 @@ def test_types_limits_and_labels():
     y = {s['key']: s for s in ui()['published_settings']}; p = cls().published_settings; job = sys.modules['pioreactor_gravimetric.job']
     for k, s in y.items():
         assert {'string': 'string', 'float': 'numeric', 'boolean': 'boolean'}[p[k]['datatype']] == s['type'] and p[k].get('unit') == s.get('unit'), k
-        if s['display']: assert s['label'].startswith('Scale: ')
+        if s['display']: assert s['label'].startswith('Media scale: ')
         if s['editable']: assert len(s['description']) > 40                                  # an input explains itself
     assert (y['d_window_hours']['min'], y['d_window_hours']['max']) == job.BOUNDS['d_window_hours']
     assert y['culture_volume_ml']['min'] == 0 and y['culture_volume_ml']['max'] == job.BOUNDS['culture_volume_ml'][1]      # 0 = follow Pioreactor
 
 
-def test_the_card_shows_only_five_fields():
-    assert [s['key'] for s in ui()['published_settings'] if s['display']] == ['card_status', 'card_d', 'card_vs_set', 'card_basis', 'd_window_hours']
+def test_the_card_shows_only_four_fields():
+    assert [s['key'] for s in ui()['published_settings'] if s['display']] == ['card_status', 'card_d', 'card_basis', 'd_window_hours']
 
 
 # ------------------------------------------------------------------ texts
 def test_values_when_d_is_known():
     j = _job()[3]; j._exchange_ml = .3; j._show(result(), .0273)
     assert card(j) | {'card_status': None, 'card_set_d': None, 'card_weight': None} == {
-        'card_status': None, 'card_set_d': None, 'card_weight': None, 'card_d': f'0.0234 {PM} 0.0007', 'card_vs_set': f'0.0273 ({MINUS}14 %)', 'card_doubling': f'29.6 {PM} 0.9',
-        'card_dose': '0.254, set 0.300', 'card_dose_sd': '0.030', 'card_basis': '22 of 22 in 12 h'}
+        'card_status': None, 'card_set_d': None, 'card_weight': None, 'card_d': f'0.0234{NB}{PM}{NB}0.0028 (target{NB}0.0273)', 'card_vs_set': f'0.0273 ({MINUS}14 %)', 'card_doubling': f'29.6 {PM} 0.9',
+        'card_dose': '0.254, set 0.300', 'card_dose_sd': '0.030', 'card_basis': '22 doses in 12 h'}
     j._show(result(effective_d_h=.03), .0273); assert j.card_vs_set == '0.0273 (+10 %)'
-    j._exchange_ml = None; j._show(result(), None); assert j.card_vs_set is None and j.card_dose == '0.254' and j.card_d is not None
+    j._exchange_ml = None; j._show(result(), None); assert j.card_vs_set is None and j.card_dose == '0.254' and j.card_d == f'0.0234{NB}{PM}{NB}0.0028'      # no set D: no target
 
 
 def test_a_d_over_less_than_the_averaging_time_says_so():
     j = _job()[3]
-    for h, text in ((7.1, '13 of 13 in 7 h'), (10.7, '13 of 13 in 11 h'), (11.5, '13 of 13 in 12 h')):
+    for h, text in ((7.1, '13 doses in 7 h'), (10.7, '13 doses in 11 h'), (11.5, '13 doses in 12 h')):
         j._show(result(hours=h, doses=13, doses_total=13, window_h=12.), .0273); assert j.card_basis == text
 
 
 @pytest.mark.parametrize('status', ['collecting', 'uncertain', 'irregular', 'no_recent_good_dose', 'no_culture_volume'])
 def test_hidden_values_are_empty_and_never_zero(status):
     j = _job()[3]; j._show(result(), .0273); j._show(result(status=status, effective_d_h=None, doses=0, doses_total=0, mean_ml=None, sd_ml=None, hours=0, uncertainty_pct=None), .0273)
-    assert all(getattr(j, k) is None for k in sys.modules['pioreactor_gravimetric.job'].CARD_D if k != 'card_vs_set') and j.card_vs_set == '0.0273'   # the set D is still told
+    assert all(getattr(j, k) is None for k in sys.modules['pioreactor_gravimetric.job'].CARD_D if k not in ('card_vs_set', 'card_d')) and j.card_vs_set == '0.0273' and j.card_d == f'\u2014 (target{NB}0.0273)'   # the target is still told
     j._show(result(status=status, effective_d_h=None, doses=4, doses_total=6), .0273)        # the doses are still told
-    assert j.effective_d_h is None and j.card_d is None and j.card_vs_set == '0.0273' and j.card_doubling is None and j.card_dose and j.card_basis == '4 of 6 in 12 h'
+    assert j.effective_d_h is None and j.card_d == f'\u2014 (target{NB}0.0273)' and j.card_vs_set == '0.0273' and j.card_doubling is None and j.card_dose and j.card_basis == '4 of 6 doses in 12 h'
 
 
 def test_the_status_says_what_is_missing():
@@ -87,7 +88,7 @@ def test_every_text_fits_the_field():
     for d, u in ((.0012, 10), (.0234, 3), (.9999, 10), (1.234, 9.9), (12.345, 10)):
         for ml, sd in ((.0123, .0004), (.3, .1), (12.345, 1.234)):
             j._exchange_ml = ml; j._show(result(effective_d_h=d, uncertainty_pct=u, mean_ml=ml, sd_ml=sd, doses=2879, doses_total=2880, hours=48), .01); texts += [v for k, v in card(j).items() if k not in ('card_status',) and v]
-    assert max(texts, key=len) and all(len(t) <= MAX for t in texts), sorted(texts, key=len)[-3:]
+    assert max(texts, key=len) and all(len(line) <= MAX for t in texts for line in t.replace(' (target', '\n(target').replace(' doses in', '\ndoses in').split('\n')), sorted(texts, key=len)[-3:]
 
 
 # ------------------------------------------------------------------ in a run
@@ -95,8 +96,8 @@ def test_the_card_of_a_steady_run():
     r = fresh(BASE()); r.start(); assert r.j.card_status == 'Starting' and r.j.card_d is None
     r.pwm(False); r.run(60); c = card(r.j)
     assert c['card_status'] == 'Measuring' and c['card_set_d'] == '0.0900' and c['card_d'].startswith('0.0808') and c['card_vs_set'] == f'0.0900 ({MINUS}10 %)'
-    assert c['card_dose'] == '0.270, set 0.300' and re.fullmatch(r'\d of \d in 1 h', c['card_basis']) and re.fullmatch(r'29\d\.\d', c['card_weight'])
-    assert all(len(v) <= MAX for v in c.values() if v)
+    assert c['card_dose'] == '0.270, set 0.300' and re.fullmatch(r'\d (of \d )?doses in 1 h', c['card_basis']) and re.fullmatch(r'29\d\.\d', c['card_weight'])
+    assert all(len(line) <= MAX for v in c.values() if v for line in v.replace(' (target', '\n(target').split('\n'))      # the target may go to a second line
 
 
 def test_the_mean_dose_and_its_sd_are_those_of_the_stored_doses():
@@ -117,7 +118,7 @@ def test_a_scale_fault_empties_the_card_and_it_fills_again():
 def test_the_set_d_change_clears_what_belongs_to_the_old_set_d():
     r = fresh(BASE()); r.start(); r.pwm(False); r.run(60); r.set = (.6, 10.0, 'chemostat'); r.settings(); j = r.j
     assert j.card_status == 'Set D changed' and j.card_set_d == '0.1800' and j.card_d is None and j.card_vs_set is None and j.card_dose is None and j.card_basis is None and j.card_weight
-    r.run(20); assert j.card_status in ('Wait, first doses', 'Wait, 0 of 30 min') and j.card_d is None and j.card_vs_set == '0.1800'
+    r.run(20); assert j.card_status in ('Wait, first doses', 'Wait, 0 of 30 min') and j.card_d == f'\u2014 (target{NB}0.1800)' and j.card_vs_set == '0.1800'
 
 
 def test_unchanged_values_are_not_published_again():
@@ -135,8 +136,8 @@ def test_unchanged_values_are_not_published_again():
 def test_a_refused_value_is_explained_with_the_name_on_the_card():
     j = _job()[3]; job = sys.modules['pioreactor_gravimetric.job']; y = {s['key']: s['label'] for s in ui()['published_settings']}
     assert all(job.LABEL[k] == y[k] for k in job.BOUNDS)
-    with pytest.raises(ValueError, match='"Scale: averaging time for D" must be a number between 0.25 and 48, got 999. Nothing was changed.'): j.set_d_window_hours(999)
-    with pytest.raises(ValueError, match='"Scale setting: culture volume for D" must be a number'): j.set_culture_volume_ml(99999)
+    with pytest.raises(ValueError, match='"Media scale: averaging time" must be a number between 0.25 and 48, got 999. Nothing was changed.'): j.set_d_window_hours(999)
+    with pytest.raises(ValueError, match='"Media scale: culture volume for D" must be a number'): j.set_culture_volume_ml(99999)
     assert j.engine.window_hours == 12 and j.engine.cal.culture_volume_ml == 20
 
 
@@ -144,4 +145,4 @@ def test_waiting_for_a_long_time_is_shown_in_whole_hours():
     j = _job()[3]; assert j._status_text(result(status='collecting', hours=10.2, hours_needed=12)) == 'Wait, 10 of 12 h'
     # fast doses, seen on a Pioreactor as 'Wait, 0.2 of 0.2 h' and '2 of 2 (0 of 0.5 h)'
     assert j._status_text(result(status='collecting', hours=.167, hours_needed=.25)) == 'Wait, 10 of 15 min'
-    for h, text in ((.17, '3 of 3 in 10 min'), (.5, '3 of 3 in 30 min')): j._show(result(hours=h, doses=3, doses_total=3, window_h=.5), .18); assert j.card_basis == text
+    for h, text in ((.17, '3 doses in 10 min'), (.5, '3 doses in 30 min')): j._show(result(hours=h, doses=3, doses_total=3, window_h=.5), .18); assert j.card_basis == text

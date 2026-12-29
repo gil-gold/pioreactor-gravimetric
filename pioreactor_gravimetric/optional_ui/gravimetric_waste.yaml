@@ -13,7 +13,7 @@ published_settings:
     display: true
     editable: false
   - key: card_rate
-    label: "Waste scale: out (mL/h, mean ± SE)"
+    label: "Waste scale: out, mean ± SD (mL/h)"
     type: string
     display: true
     editable: false

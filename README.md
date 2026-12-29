@@ -9,7 +9,7 @@ measures it. It only reads: it never runs a pump and never changes the experimen
 ![Fields of the plugin on the Pioreactor card](https://raw.githubusercontent.com/gil-gold/pioreactor-gravimetric/main/docs/images/card.png)
 ![Chart: effective D and set D](https://raw.githubusercontent.com/gil-gold/pioreactor-gravimetric/main/docs/images/chart.png)
 
-*Screenshots of version 1.2.1 with a simulated scale.*
+*Screenshots of version 1.2.2 with a simulated scale.*
 
 ## What you need
 - Pioreactor software **26.13**. Other versions were not tested.
@@ -31,7 +31,7 @@ only when no experiment runs on it: step 2 stops every running activity.
    ```
 3. Check it with `tools/verify_install.py` from this repository. `errors` must be empty (use `--role leader` on the leader):
    ```bash
-   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.1
+   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.2
    ```
 On the leader, the installation adds its own tables to the Pioreactor database. Uninstalling
 (`pio plugins uninstall pioreactor-gravimetric`) does not delete measurements, settings or calibrations.
@@ -77,18 +77,18 @@ line full: when it had to fill again, we saw weak or empty doses that began 2 to
 ### The card
 | Field | Example | Meaning |
 |---|---|---|
-| Scale: status | `Measuring` | What is happening now, see below |
-| Scale: effective D (1/h, mean ± SE) | `0.0234 ± 0.0007` | The measured mean D with its standard error. This is not the spread of the doses: single doses vary by 5 to 14 %, the mean of about 20 doses by 1 to 3 % |
-| Scale: set D (effective vs set) | `0.0273 (−14 %)` | The D set in the dosing automation, and how far the effective D is from it. Minus: the culture gets less |
-| Scale: doses used for D | `22 of 22 in 12 h` | Doses used, of all doses, and the hours they cover |
-| Scale: averaging time for D | `12 h` | The only setting. Longer is smoother, but slower to follow a real change |
+| Media scale: status | `Measuring` | What is happening now, see below |
+| Media scale: D (1/h), mean ± SD | `0.0231 ± 0.0010 (target 0.0273)` | The measured mean D, the standard deviation between the doses (as D), and the D that is set in the dosing automation. Without a measured D it shows `— (target 0.0273)` |
+| Media scale: D is based on | `17 doses in 9 h` | How many doses are in the mean, and the hours they cover. `16 of 17 doses` means that one was left out |
+| Media scale: averaging time | `12 h` | The only setting. Longer is smoother, but slower to follow a real change |
 
-The mean dose, the dose-to-dose SD, the doubling time (ln 2 / D, valid only at steady state) and the bottle weight are in the export.
+The first three fields cannot be edited (Pioreactor draws every value on a grey background). The mean dose, the uncertainty of the
+mean D (standard error), the doubling time (ln 2 / D, valid only at steady state) and the bottle weight are in the export.
 
 ### The status
 | Status | What to do |
 |---|---|
-| `Measuring` | Compare the effective D with the set D. If they differ for long, calibrate the media pump |
+| `Measuring` | Compare the measured D with the target. If they differ for long, calibrate the media pump |
 | `Wait, ...`, `Starting`, `Set D changed`, `Bottle changed` | Wait. The text says how much is missing |
 | `Line filling (n)` | Weak doses after a bottle change. Keep an eye on it |
 | `LOW FEED (n)` | The culture gets too little. Check the bottle, the line and the pump, in this order |
@@ -111,14 +111,15 @@ The mean dose, the dose-to-dose SD, the doubling time (ln 2 / D, valid only at s
 3. **Refused doses:** missing data, a knock, or a baseline that is not straight. **Weak doses** (below 60 % of the recent ones)
    are stored, but left out of D.
 4. **D** is the slope of the cumulative dose volume against the feeding time over the averaging time, divided by the culture volume.
-5. The ± is the standard error of that slope, wider for few doses and for correlated errors. Above 10 % D is hidden.
+5. The uncertainty of D is the standard error of that slope, wider for few doses and for correlated errors. Above 10 % D is hidden.
+   The ± on the card is something else: the spread of the single doses.
 6. When the set D changes, the calculation starts again.
 
 ## Limits
 - **Tested on one unit.** In one run of 130 doses of 0.3 mL with a real culture, the sum of the doses agreed within 1 % with
   weighing the bottle on a lab balance. Two weights of the bottle were compared, and evaporation was estimated.
-- The random error of a single 0.3 mL dose is about 6 %. For D over 12 hours it was 1 to 3.5 %.
-- The ± does not include errors that shift all values: the calibration of the scale (up to about 1 %) and the density of the medium
+- The random error of a single 0.3 mL dose is about 6 %. The standard error of D over 12 hours was 1 to 3.5 %.
+- Neither of them includes errors that shift all values: the calibration of the scale (up to about 1 %) and the density of the medium
   (1.0 g/mL unless you change `density_g_ml`).
 - D uses the culture volume that is set in Pioreactor, like any chemostat.
 - Tested with a chemostat automation. With a turbidostat that slows down a lot, D can be a few percent high or disappear for a while.

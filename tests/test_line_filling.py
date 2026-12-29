@@ -39,7 +39,7 @@ def test_weak_doses_after_a_bottle_change_are_line_filling(bottle):
 def test_a_long_filling_becomes_low_feed():
     r = rig('button'); d = feed(r, [.05] * 6); assert r.j.card_status == 'Line filling (6)'
     d = feed(r, [.05]); assert {x['reason'] for x in d} == {'line_filling'} and r.j.card_status == 'LOW FEED (7)' and r.j.measurement_status == 'low_feed'
-    assert logs(r, LOW) == ['W'] and r.j.effective_d_h is None and r.j.card_d is None                # no good dose for more than 3 cycles
+    assert logs(r, LOW) == ['W'] and r.j.effective_d_h is None and r.j.card_d.startswith('\u2014 (target')                # no good dose for more than 3 cycles
     feed(r, [.05]); assert r.j.card_status == 'LOW FEED (8)' and logs(r, LOW) == ['W']           # said once
 
 

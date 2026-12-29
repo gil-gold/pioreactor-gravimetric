@@ -39,7 +39,7 @@ class GravimetricWaste(GravimetricFeed):
         super()._fault(status);self._set('card_rate',None)
     def _summary(self,r,sd,end,ser):
         ok=r['status'] in ('ok','no_culture_volume');n=r['doses']
-        self._set('card_rate',f"{r['rate_ml_h']:.3f} \u00b1 {r['rate_ml_h']*r['uncertainty_pct']/100:.3f}" if ok else None)
+        self._set('card_rate',f"{r['rate_ml_h']:.3f} \u00b1 {r['rate_ml_h']*r['sd_ml']/r['mean_ml']:.3f}" if ok else None)
         self._set('card_dose',f"{r['mean_ml']:.3f}" if n>=3 else None)
         self._status('ok' if ok else r['status'],None if ok else self._status_text(r))
 

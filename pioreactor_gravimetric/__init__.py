@@ -1,4 +1,4 @@
-__version__='1.2.1'
+__version__='1.2.2'
 __plugin_name__='pioreactor-gravimetric'
 __plugin_version__=__version__
 __plugin_author__='Milo Lab (G.I. Goldberg)'

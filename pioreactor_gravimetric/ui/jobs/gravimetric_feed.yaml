@@ -5,27 +5,27 @@ source: pioreactor_gravimetric
 description: Weighs the media bottle, measures how much medium every pump run really delivered, and shows the effective dilution rate D next to the D set in the dosing automation. It only reads - it never runs a pump.
 published_settings:
   - key: card_status
-    label: "Scale: status"
+    label: "Media scale: status"
     type: string
     display: true
     editable: false
   - key: card_d
-    label: "Scale: effective D (1/h, mean ± SE)"
+    label: "Media scale: D (1/h), mean ± SD"
     type: string
     display: true
     editable: false
   - key: card_vs_set
-    label: "Scale: set D (effective vs set)"
+    label: "Media scale: target D (measured vs target)"
     type: string
-    display: true
+    display: false
     editable: false
   - key: card_basis
-    label: "Scale: doses used for D"
+    label: "Media scale: D is based on"
     type: string
     display: true
     editable: false
   - key: d_window_hours
-    label: "Scale: averaging time for D"
+    label: "Media scale: averaging time"
     description: The effective D, on the card and along the whole chart, is a regression over this many hours of doses (default 12). Longer = smoother, but slower to follow a real change. When the set D changes the regression starts again by itself. Reload the page to redraw the chart.
     type: numeric
     unit: h
@@ -34,32 +34,32 @@ published_settings:
     min: 0.25
     max: 48
   - key: card_set_d
-    label: "Scale: set D (1/h)"
+    label: "Media scale: target D (1/h)"
     type: string
     display: false
     editable: false
   - key: card_dose
-    label: "Scale: mean dose (mL)"
+    label: "Media scale: mean dose (mL)"
     type: string
     display: false
     editable: false
   - key: card_dose_sd
-    label: "Scale: dose-to-dose SD (mL)"
+    label: "Media scale: dose-to-dose SD (mL)"
     type: string
     display: false
     editable: false
   - key: card_doubling
-    label: "Scale: doubling time if steady (h)"
+    label: "Media scale: doubling time if steady (h)"
     type: string
     display: false
     editable: false
   - key: card_weight
-    label: "Scale: bottle weight (g)"
+    label: "Media scale: bottle weight (g)"
     type: string
     display: false
     editable: false
   - key: culture_volume_ml
-    label: "Scale setting: culture volume for D"
+    label: "Media scale: culture volume for D"
     description: The liquid volume in the vial, which D is divided by. It follows Pioreactor's own efflux tube level. A number typed here is used in this experiment only; type 0 to follow Pioreactor again.
     type: numeric
     unit: mL
@@ -68,7 +68,7 @@ published_settings:
     min: 0
     max: 10000
   - key: reservoir_reset
-    label: "Scale setting: mark bottle replaced"
+    label: "Media scale: mark bottle replaced"
     description: Usually not needed - lifting or replacing the bottle is detected by itself. Switch on once if a change was missed; it switches itself off. Nothing is tared or recalibrated.
     type: boolean
     display: false

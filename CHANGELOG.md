@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1
+## 1.2.2
 First public release.
 
 - Weighs the media bottle and measures every dose of the media pump.
