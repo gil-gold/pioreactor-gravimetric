@@ -1,7 +1,5 @@
 # Wiring
 
-The same for v0.6H and v0.5.1.
-
 ![Wiring diagram](images/wiring.png)
 
 ## Load cell to HX711
