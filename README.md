@@ -25,6 +25,8 @@ only when no experiment runs on it: step 2 stops every running activity.
    pio plugins install pioreactor-gravimetric
    ```
    To install from a wheel file instead, add `--source <path to the .whl file>`.
+   **Upgrading?** Run `pio plugins uninstall pioreactor-gravimetric` first. Without it the new version runs, but
+   Pioreactor 26.13 keeps the old version number in its plugin list. Measurements, settings and calibrations stay.
 2. On a Pioreactor with a scale, restart the web services, so that the calibration appears in the UI:
    ```bash
    sudo systemctl restart huey.service lighttpd.service
