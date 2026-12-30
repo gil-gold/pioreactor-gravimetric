@@ -12,4 +12,7 @@ y_transformation: "(y) => Math.round(y * 1e7) % 100 === 0 ? y : document.all"
 interpolation: linear
 down_sample: false
 fixed_decimals: 4
+# the axis always starts at 0, so a change of a few % looks like a few %. The upper number is only a minimum:
+# the axis still grows with the data.
+y_axis_domain: [0, 0.01]
 source: pioreactor_gravimetric

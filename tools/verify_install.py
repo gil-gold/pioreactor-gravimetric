@@ -2,11 +2,11 @@
 """Post-install verification for pioreactor-gravimetric.
 
   # Worker (non-live) or Leader, read-only:
-  python3 verify_install.py --role worker --expect 1.2.2 --output verify_worker.json
-  python3 verify_install.py --role leader --expect 1.2.2 --output verify_leader.json
+  python3 verify_install.py --role worker --expect 1.2.3 --output verify_worker.json
+  python3 verify_install.py --role leader --expect 1.2.3 --output verify_leader.json
 
   # Leader only, OPTIONAL, WRITES test rows to the leader DB (needs explicit approval):
-  python3 verify_install.py --role leader --expect 1.2.2 \
+  python3 verify_install.py --role leader --expect 1.2.3 \
       --selftest-unit <NON-LIVE worker> --live-unit <LIVE worker> \
       --selftest-experiment _grav_selftest_YYYYMMDD
 
@@ -173,7 +173,7 @@ def run(role, expect, db_path=None, cli=True, selftest_args=None, publish=defaul
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument('--role', choices=('leader', 'worker'), required=True); p.add_argument('--expect', default='1.2.2')
+    p.add_argument('--role', choices=('leader', 'worker'), required=True); p.add_argument('--expect', default='1.2.3')
     p.add_argument('--db'); p.add_argument('--no-cli', action='store_true'); p.add_argument('--output', default='gravimetric_verify.json')
     p.add_argument('--selftest-unit'); p.add_argument('--live-unit'); p.add_argument('--selftest-experiment')
     a = p.parse_args(argv)

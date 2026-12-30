@@ -180,3 +180,10 @@ def test_leader_registration_import_only_needs_used_names():
     tree = ast.parse((PKG / 'leader.py').read_text())
     imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and (n.module or '').startswith('pioreactor') for a in n.names}
     assert imported == {'register_source_to_sink', 'TopicToParserToTable'}, 'an unused import can disable DB registration'
+
+
+def test_d_chart_axis_starts_at_zero():
+    # Pioreactor passes y_axis_domain to the chart as the least range to show; data above it still widens the axis
+    text = (PKG / 'ui' / 'charts' / 'gravimetric_d.yaml').read_text(encoding='utf-8')
+    line = [x for x in text.splitlines() if x.startswith('y_axis_domain:')]
+    assert line == ['y_axis_domain: [0, 0.01]']

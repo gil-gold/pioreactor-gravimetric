@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.3
+- The D chart starts at 0, so a change of a few percent no longer looks like a large drop. No change in the measurement.
+
 ## 1.2.2
 First public release.
 

@@ -31,7 +31,7 @@ only when no experiment runs on it: step 2 stops every running activity.
    ```
 3. Check it with `tools/verify_install.py` from this repository. `errors` must be empty (use `--role leader` on the leader):
    ```bash
-   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.2
+   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.3
    ```
 On the leader, the installation adds its own tables to the Pioreactor database. Uninstalling
 (`pio plugins uninstall pioreactor-gravimetric`) does not delete measurements, settings or calibrations.
