@@ -77,11 +77,13 @@ def test_invalid_records_store_null_never_zero():
     assert s['effective_d_h'] is None and s['set_d_h'] is None and s['mean_dose_ml'] is None
 
 
-def test_the_chart_reads_an_existing_view_and_the_topic_the_job_publishes():
-    db = _db(); (f,) = (PKG / 'ui' / 'charts').glob('*.yaml'); c = _yaml(f)
-    assert c['source'] == 'pioreactor_gravimetric' and {'timestamp', 'experiment', 'pioreactor_unit', c['data_source_column']} <= _cols(db, c['data_source'])
-    assert (c['data_source'], c['mqtt_topic'], c['payload_key']) == ('gravimetric_d_line_v2', 'gravimetric_feed/dilution', 'd_h')
-    assert 'dilution' not in {s for s, _, _ in SINKS}                                     # live points are not stored
+@pytest.mark.parametrize('key,want', [('gravimetric_d', ('gravimetric_d_line_v2', 'gravimetric_feed/dilution', 'd_h')),
+                                      ('gravimetric_pump_delivery', ('gravimetric_pump_delivery_line', 'gravimetric_feed/delivery', 'pct'))])
+def test_a_chart_reads_an_existing_view_and_the_topic_the_job_publishes(key, want):
+    db = _db(); c = _yaml(PKG / 'ui' / 'charts' / f'{key}.yaml')
+    assert c['chart_key'] == key and c['source'] == 'pioreactor_gravimetric' and {'timestamp', 'experiment', 'pioreactor_unit', c['data_source_column']} <= _cols(db, c['data_source'])
+    assert (c['data_source'], c['mqtt_topic'], c['payload_key']) == want
+    assert c['mqtt_topic'].split('/')[1] not in {s for s, _, _ in SINKS}                                     # live points are not stored
 
 
 def test_every_enabled_chart_has_a_yaml_and_vice_versa():
@@ -152,8 +154,8 @@ def test_no_actuator_imports_and_only_own_namespace_publishing():
     src = (PKG / 'job.py').read_text()
     # every publish goes through _publish_record -> own job namespace, plus (iteration 5)
     # the chart-layer points: own job namespace, unit level = '<unit> | <layer>'
-    assert src.count('self.publish(') == 2   # records + the one chart's layer points
-    assert "self.publish(f'pioreactor/{name}/{self.experiment}/{self.job_name}/dilution'" in src
+    assert src.count('self.publish(') == 3   # records + the live points of the two charts
+    for topic in ('dilution', 'delivery'): assert f"self.publish(f'pioreactor/{{name}}/{{self.experiment}}/{{self.job_name}}/{topic}'" in src
     # the dosing_automation and bioreactor topics are only ever subscribed to, never published
     for line in src.splitlines():
         if '/dosing_automation/' in line or '/bioreactor/' in line:

@@ -25,6 +25,7 @@ MIN_COVERAGE = .5      # of the window must be measured
 MAX_CYCLE_CV = .25     # above it (turbidostat, manual doses) every dose in the window must be valid
 RECENT_CYCLES = 3      # the newest valid dose is at most this many cycles old
 TOL_H = 1 / 3600       # window edge, so that clock jitter does not move a cycle in or out
+DELIVERY_MIN = 5       # good doses before the pump delivery is drawn (again)
 
 
 def t_factor(df):
@@ -93,3 +94,16 @@ def now(cycles, t, window_h, min_cycles, max_pct):
     out = at(cycles, cycles[-1][1], window_h, min_cycles, max_pct); good = [c[1] for c in cycles if c[2] is not None]
     if out['cycle_h'] and good and t - good[-1] > (RECENT_CYCLES + 1) * out['cycle_h']: out['status'] = 'no_recent_good_dose'
     return out
+
+def delivery(cycles, t, window_h, min_cycles, since):
+    """1.3, the chart 'Pump delivery, % of set': (end_h, percent) at the end of the last finished cycle, or None.
+    100 x the mean measured dose / the mean set dose, of the doses behind D in the averaging window: the 'mean dose, set'
+    of the card. One difference: it starts again after a bottle change and after line filling, so that one bottle is not
+    averaged with the next. The same rule is in additional_sql.sql, view gravimetric_pump_delivery (tests/test_delivery.py
+    compares them). cycles: [(start_h, end_h, (ml, set_ml) or None)]; since: only doses from this time on count."""
+    good, med = usable(cycles)
+    if not good: return None
+    end = cycles[-1][1]; w = max(window_h, (min_cycles + 1) * med)
+    used = [c for c in good if c[2] is not None and c[1] >= end - w - TOL_H and c[0] >= since]
+    if len(used) < DELIVERY_MIN or end - used[-1][1] > RECENT_CYCLES * med + TOL_H or t - used[-1][1] > (RECENT_CYCLES + 1) * med: return None
+    return end, 100 * sum(c[2][0] for c in used) / sum(c[2][1] for c in used)

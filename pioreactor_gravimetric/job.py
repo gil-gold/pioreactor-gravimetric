@@ -33,12 +33,13 @@ def _bounded(value,name,lo,hi):
         raise ValueError(f'"{LABEL[name]}" must be a number between {lo:g} and {hi:g}, got {value}. Nothing was changed.')
     return v
 
-def utc():return datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
+# Always with the fraction: Pioreactor's charts cannot read a time without one, and one such point blanks the whole chart.
+def utc():return datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00','Z')
 
 def utc_of(mono):
     """Wall-clock UTC of a time.monotonic() instant (dose times are kept monotonic)."""
     dt=datetime.now(timezone.utc)-timedelta(seconds=time.monotonic()-mono)
-    return dt.isoformat().replace('+00:00','Z')
+    return dt.isoformat(timespec='microseconds').replace('+00:00','Z')
 
 
 class GravimetricFeed(BackgroundJobContrib):
@@ -128,7 +129,7 @@ class GravimetricFeed(BackgroundJobContrib):
         self._pwm_seen=False;self._ev_last=None;self._last_pump=None
         self._stop=threading.Event();self._serial=None;self._thread=None
         self._next_summary=0.;self._next_weight=0.;self._next_display=0.;self._last_summary_t=None;self._next_color=0.
-        self._line_shown=False;self._last_point=None;self._feed_state=None;self._mass=None
+        self._line_shown=False;self._last_point=None;self._delivery=None;self._delivery_shown=False;self._last_delivery=None;self._feed_state=None;self._mass=None
         self._last_weight_recorded=None;self._errors_next=1;self._bad_next=100;self._last_log=None
         # optional raw log (off unless raw_log_path is set): one row per wall-clock
         # second in the passive logger's summary_1s.csv format, so the offline M4 check
@@ -169,8 +170,9 @@ class GravimetricFeed(BackgroundJobContrib):
         if last_res:
             try:
                 age=(datetime.now(timezone.utc)-datetime.fromisoformat(last_res.replace('Z','+00:00'))).total_seconds()
-                if 0<=age<self.engine.line_fill_s:
-                    with self._lock:self.engine._last_reservoir_t=time.monotonic()-age
+                with self._lock:
+                    if age>=0:self.engine.new_bottle_t=time.monotonic()-age
+                    if 0<=age<self.engine.line_fill_s:self.engine._last_reservoir_t=time.monotonic()-age
             except ValueError:pass
         # no summary before the retained dosing settings had time to arrive: it would say 'no set D'
         self._first_summary=time.monotonic()+self.setpoint_debounce_s+5
@@ -319,7 +321,7 @@ class GravimetricFeed(BackgroundJobContrib):
             self.engine.rate_changed(now)
             self._setpoint_pending(prev,now)
         for k in CARD_D:self._set(k,None)
-        self._status('setpoint_changed','Set D changed');self._report_deviation(False);self._hide_line(utc())
+        self._status('setpoint_changed','Set D changed');self._report_deviation(False);self._hide_line(utc());self._hide_delivery(utc())
         self._next_summary=now+self.setpoint_debounce_s+1
 
     def _setpoint_pending(self,prev,now):
@@ -501,7 +503,7 @@ class GravimetricFeed(BackgroundJobContrib):
                 self.engine.pump(self._ev_last,False)
 
     # ------------------------------------------------------------------ the chart
-    # One chart, 'Dilution rate'. Pioreactor names and colours a line by the unit, so the effective D is
+    # The chart 'Effective dilution rate D'. Pioreactor names and colours a line by the unit, so the effective D is
     # published as the unit itself (the unit's colour) and the set D as '<unit> | Set D' (level 2 of the
     # topic). The history of both comes from the leader's view gravimetric_d_line_v2; these are the live
     # points. Never send null: the page has no null check and the whole chart goes blank until it is
@@ -515,6 +517,20 @@ class GravimetricFeed(BackgroundJobContrib):
         self.publish(f'pioreactor/{name}/{self.experiment}/{self.job_name}/dilution',json.dumps({'timestamp':ts,'d_h':round(v,7)}),qos=0)
     def _hide_line(self,ts):
         if self._line_shown:self._chart_point(self.unit,ts,self._last_point[1]+5e-7);self._line_shown=False
+
+    # The second chart, 'Pump delivery, % of set' (history: the view gravimetric_pump_delivery_line). The same two
+    # rules: one line per unit, and a mark (the last value + 0.0005) where the line stops. All units share one 100 % line.
+    SET_LINE='Set dose (100 %)'
+    def _delivery_point(self,name,ts,v):
+        self.publish(f'pioreactor/{name}/{self.experiment}/{self.job_name}/delivery',json.dumps({'timestamp':ts,'pct':round(v,4)}),qos=0)
+    def _hide_delivery(self,ts):
+        if self._delivery_shown:self._delivery_point(self.unit,ts,self._last_delivery[1]+5e-4);self._delivery_shown=False
+    def _show_delivery(self,p,ts):
+        if p is None:self._hide_delivery(ts);return
+        p=(p[0],round(p[1],2))
+        if p!=self._last_delivery or not self._delivery_shown:
+            self._delivery_point(self.unit,utc_of(3600*p[0]),p[1]);self._delivery_point(self.SET_LINE,utc_of(3600*p[0]),100.)
+        self._last_delivery=p;self._delivery_shown=True
 
     # ------------------------------------------------------------------ the card
     STATUS_TEXT={'ok':'Measuring','irregular':'Irregular doses','no_recent_good_dose':'No good doses','no_culture_volume':'Set the volume',
@@ -609,7 +625,7 @@ class GravimetricFeed(BackgroundJobContrib):
         self._receiving=False                 # no summary/mass until data flows again
         self._status(status)
         for k in CARD_D+('card_weight',):self._set(k,None)
-        self._mass=None;self._hide_line(utc())
+        self._mass=None;self._hide_line(utc());self._hide_delivery(utc())
         # the next summary after recovery is computed at once
         self._next_summary=0.;self._next_display=0.
 
@@ -739,6 +755,7 @@ class GravimetricFeed(BackgroundJobContrib):
             doses=self._collect_doses()
             if now>=max(self._next_summary,self._first_summary) and self._receiving:
                 self.engine.flush();r=self.engine.summary(now);sd=self.set_d_h;end=self.engine.last_cycle_end()
+                self._delivery=self.engine.delivery(now,self._exchange_ml)
                 self._next_summary=now+float(self.cfg.get('publish_interval_s',900));self._last_summary_t=now
         for ev in auto:self._auto_reservoir_event(ev)
         sp=self._flush_setpoint(now)
@@ -771,6 +788,7 @@ class GravimetricFeed(BackgroundJobContrib):
             if p!=self._last_point or not self._line_shown:self._chart_point(self.unit,utc_of(end),p[1])
             self._last_point=p;self._line_shown=True
         elif not ok:self._hide_line(ts)
+        self._show_delivery(self._delivery,ts)
         e=self.engine
         self._publish_record('d_summary',{'timestamp':ts,'status':r['status'],'effective_d_h':r['effective_d_h'],'d_uncertainty_pct':r['uncertainty_pct'],
             'set_d_h':sd,'mean_dose_ml':r['mean_ml'],'dose_sd_ml':r['sd_ml'],'set_dose_ml':self._exchange_ml,'doses_used':r['doses'],'doses_total':r['doses_total'],

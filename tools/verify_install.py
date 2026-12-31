@@ -2,11 +2,11 @@
 """Post-install verification for pioreactor-gravimetric.
 
   # Worker (non-live) or Leader, read-only:
-  python3 verify_install.py --role worker --expect 1.2.4 --output verify_worker.json
-  python3 verify_install.py --role leader --expect 1.2.4 --output verify_leader.json
+  python3 verify_install.py --role worker --expect 1.3.0 --output verify_worker.json
+  python3 verify_install.py --role leader --expect 1.3.0 --output verify_leader.json
 
   # Leader only, OPTIONAL, WRITES test rows to the leader DB (needs explicit approval):
-  python3 verify_install.py --role leader --expect 1.2.4 \
+  python3 verify_install.py --role leader --expect 1.3.0 \
       --selftest-unit <NON-LIVE worker> --live-unit <LIVE worker> \
       --selftest-experiment _grav_selftest_YYYYMMDD
 
@@ -27,12 +27,12 @@ DIST = 'pioreactor-gravimetric'; PKG = 'pioreactor_gravimetric'
 TABLES = ('gravimetric_doses', 'gravimetric_d_summary', 'gravimetric_reservoir_mass', 'gravimetric_reservoir_events',
           'gravimetric_setpoint_events', 'gravimetric_chart_colors', 'gravimetric_waste_doses', 'gravimetric_waste_mass', 'gravimetric_in_out',
           'gravimetric_feed_rates', 'gravimetric_doses_pw', 'gravimetric_feed_rates_pw', 'gravimetric_d_quality', 'gravimetric_dose_flags',  # data of development builds, still read
-          'gravimetric_d_points', 'gravimetric_d_line_v2', 'gravimetric_d_log', 'gravimetric_events',                       # views: chart and export
+          'gravimetric_d_points', 'gravimetric_d_line_v2', 'gravimetric_pump_delivery', 'gravimetric_pump_delivery_line', 'gravimetric_d_log', 'gravimetric_events',  # views: charts and export
           'gravimetric_d_layers', 'gravimetric_pct_nominal', 'gravimetric_feed_summary', 'gravimetric_d_chart', 'gravimetric_dilution')  # views of development builds
 LEGACY_DISTS = ('pioreactor-gravimetric-handoff',)   # development name; must be uninstalled first
 # contract test: equals the yaml files the wheel ships
 ASSETS = ('additional_sql.sql', 'additional_config.ini', 'calibration.py', 'dline.py', 'waste.py', 'exportable_datasets/waste.yaml', 'optional_ui/gravimetric_waste.yaml', 'exportable_datasets/effective_d.yaml', 'ui/jobs/gravimetric_feed.yaml',
-          'ui/charts/gravimetric_d.yaml', 'exportable_datasets/doses.yaml', 'exportable_datasets/feed_rates.yaml',
+          'ui/charts/gravimetric_d.yaml', 'ui/charts/gravimetric_pump_delivery.yaml', 'exportable_datasets/doses.yaml', 'exportable_datasets/feed_rates.yaml',
           'exportable_datasets/reservoir_mass.yaml', 'exportable_datasets/events.yaml')
 SELFTEST_PREFIX = '_grav_selftest'
 
@@ -173,7 +173,7 @@ def run(role, expect, db_path=None, cli=True, selftest_args=None, publish=defaul
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument('--role', choices=('leader', 'worker'), required=True); p.add_argument('--expect', default='1.2.4')
+    p.add_argument('--role', choices=('leader', 'worker'), required=True); p.add_argument('--expect', default='1.3.0')
     p.add_argument('--db'); p.add_argument('--no-cli', action='store_true'); p.add_argument('--output', default='gravimetric_verify.json')
     p.add_argument('--selftest-unit'); p.add_argument('--live-unit'); p.add_argument('--selftest-experiment')
     a = p.parse_args(argv)

@@ -87,6 +87,7 @@ class DoseEngine:
         self._disturbance_ignore_until=-1e18
         self._pending_reports=[]
         self._last_reservoir_t=None    # last bottle change (detected or by the button)
+        self.new_bottle_t=None         # the same without a bottle that was only lifted: the pump delivery starts again
         # step QC next to the pump, see _plateau_step
         self.step_qc_g=float(step_qc_g); self.step_qc_window_s=float(step_qc_window_s)
         self.step_qc_min_points=int(step_qc_min_points)
@@ -174,7 +175,7 @@ class DoseEngine:
                     if self._last_reservoir_t is not None and 0<=cp-self._last_reservoir_t<=600:kind='after_reset'
                     self._lift_from=None
                     self.auto_reservoir.append({'t':cp,'kind':kind,'previous_level_g':ref,'new_level_g':mass})
-                    self.reservoir_replaced(cp)          # pending doses abandoned, creep settling starts
+                    self.reservoir_replaced(cp,kind!='lift')   # pending doses abandoned, creep settling starts
 
     # Pioreactor 26.x splits one dose into rounds of max_subdose mL
     # (add_media, pause 5 s, remove_waste x2, next round). Pump runs whose start
@@ -276,8 +277,9 @@ class DoseEngine:
         old rate and is never averaged with the new one."""
         self.rate_change_t=t
 
-    def reservoir_replaced(self,t):
+    def reservoir_replaced(self,t,new_bottle=True):
         abandoned=0
+        if new_bottle:self.new_bottle_t=t
         if self.active is not None:
             self.active.stop=t;self.active.valid=False
             self.active.reason='reservoir_replaced_during_pump'
@@ -672,6 +674,17 @@ class DoseEngine:
         lo=self.rate_change_t
         return [(d.start/3600,e/3600,d.measured_ml if d.valid and d.reason not in NOT_FOR_D else None)
                 for d,e in self._culture_cycles().values() if lo is None or d.start>=lo]
+
+    def delivery(self,now,set_ml):
+        """Pump delivery in % of the set dose, see dline.delivery. The set dose of a dose is the volume the pump
+        reported for it (set_ml when it reported none)."""
+        lo=self.rate_change_t;since=self.new_bottle_t;out=[]
+        for d,e in self._culture_cycles().values():
+            if lo is not None and d.start<lo:continue
+            if d.reason=='line_filling':since=d.start if since is None else max(since,d.start)
+            ok=d.valid and d.reason not in NOT_FOR_D;s=d.reported_ml or set_ml
+            out.append((d.start/3600,e/3600,(d.measured_ml,s) if ok and s else None))
+        return dline.delivery(out,now/3600,self.window_hours,self.min_events,-math.inf if since is None else since/3600) if out else None
 
     def last_cycle_end(self):
         c=list(self._culture_cycles().values());return c[-1][1] if c else None

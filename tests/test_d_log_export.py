@@ -52,4 +52,4 @@ def test_the_events_list_has_both_kinds():
 def test_the_sql_never_removes_anything():
     code = re.sub(r'--[^\n]*', '', NEW); assert not re.search(r'\b(DROP|ALTER|DELETE|REPLACE)\b', code, re.I)
     outside = re.sub(r'CREATE TRIGGER.*?END;', '', code, flags=re.S); assert not re.search(r'\b(INSERT|UPDATE)\b', outside, re.I)
-    assert all('IF NOT EXISTS' in s for s in outside.split(';') if s.strip()) and len(re.findall('CREATE TRIGGER IF NOT EXISTS', code)) == 1
+    assert all('IF NOT EXISTS' in s for s in outside.split(';') if s.strip()) and re.findall(r'CREATE TRIGGER (?:IF NOT EXISTS )?(\w+)', code) == ['gravimetric_set_d_color', 'gravimetric_set_dose_color']

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+- New chart on the Overview page, **Pump delivery, % of set**: the mean measured dose as a percentage of the set dose, over the same
+  averaging time as D. One line per unit and one line at 100 %. It starts again after a bottle change and after line filling, so a slow
+  change of the pump or the tubing can be seen. The measurement and D did not change.
+- Every stored time now has a fraction of a second. Pioreactor's charts cannot read a time without one (about one in a million).
+
 ## 1.2.4
 - The ± next to D on the card is now the 95% confidence interval of the mean D. It was the standard deviation between doses, which now
   stands next to the number of doses. The calculation of D and the exported data did not change.

@@ -1,4 +1,4 @@
-"""The one chart: the history (view gravimetric_d_line_v2, through the SQL of Pioreactor's own chart route), the live
+"""The D chart: the history (view gravimetric_d_line_v2, through the SQL of Pioreactor's own chart route), the live
 points of the job, and the y_transformation that turns a mark or a missing value into a gap. A hidden D is a gap,
 never 0 and never a line drawn across. Off-target: the page itself is not run here."""
 import json, math, shutil, subprocess, sys
@@ -14,7 +14,7 @@ GAP = object()
 
 def chart():
     import yaml
-    (f,) = (PKG / 'ui' / 'charts').glob('*.yaml'); return yaml.safe_load(f.read_text(encoding='utf-8'))
+    return yaml.safe_load((PKG / 'ui' / 'charts' / 'gravimetric_d.yaml').read_text(encoding='utf-8'))
 
 
 def drawn(y):
@@ -42,7 +42,7 @@ def test_the_chart_file():
     assert (c['chart_key'], c['data_source'], c['data_source_column'], c['mqtt_topic'], c['payload_key']) == ('gravimetric_d', 'gravimetric_d_line_v2', 'd_h', 'gravimetric_feed/dilution', 'd_h')
     assert c['down_sample'] is False                  # down-sampling could drop the marks and draw a line across a gap
     assert c['y_transformation'] == '(y) => Math.round(y * 1e7) % 100 === 0 ? y : document.all'         # drawn() above is this expression
-    assert (PKG / 'additional_config.ini').read_text().split() == ['[ui.overview.charts]', 'gravimetric_d=1']
+    assert (PKG / 'additional_config.ini').read_text().split() == ['[ui.overview.charts]', 'gravimetric_d=1', 'gravimetric_pump_delivery=1']
 
 
 def test_the_y_transformation_keeps_every_value_and_breaks_the_line_at_marks():

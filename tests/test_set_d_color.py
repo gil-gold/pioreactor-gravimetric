@@ -5,7 +5,7 @@ import pytest
 from test_job_contract import leader_db, insert, store
 from test_restart_continues_d import BASE, fresh
 
-SET = 'worker7 | Set D'
+SET = 'worker7 | Set D'; LINE = 'Set dose (100 %)'
 
 
 def db_(units=('worker7',), exp='e'):
@@ -16,7 +16,7 @@ def db_(units=('worker7',), exp='e'):
 
 def ask(db, unit='worker7', exp='e'): insert(db, 'gravimetric_chart_colors', experiment=exp, pioreactor_unit=unit, timestamp='t')
 def choose(db, unit, color): db.execute('INSERT OR REPLACE INTO experiment_unit_colors VALUES (?,?,?)', ('e', unit, color))
-def colors(db, exp='e'): return dict(db.execute('SELECT pioreactor_unit,color FROM experiment_unit_colors WHERE experiment=?', (exp,)))
+def colors(db, exp='e'): return dict(db.execute('SELECT pioreactor_unit,color FROM experiment_unit_colors WHERE experiment=? AND pioreactor_unit<>?', (exp, LINE)))
 def faded(c): return '#' + ''.join(f'{(256 + int(c[i:i + 2], 16)) // 2:02X}' for i in (1, 3, 5))
 
 
@@ -59,3 +59,9 @@ def test_the_job_asks_at_the_start_and_every_hour():
     r = fresh(BASE()); r.start(); r.pwm(False); r.run(60); n = lambda: sum(t.endswith('/chart_color') for t, _, _ in r.j.sent); assert n() == 1
     r.run(3600); assert n() == 2
     db = leader_db(); store(db, [x for x in r.j.sent if x[0].endswith('/chart_color')]); assert colors(db, 'exp1') == {'w1 | Set D': faded('#0077BB')}
+
+
+def test_the_100_line_is_grey_unless_somebody_chose_a_colour():
+    grey = lambda db: db.execute('SELECT color FROM experiment_unit_colors WHERE experiment=? AND pioreactor_unit=?', ('e', LINE)).fetchall()
+    db = db_(('worker6', 'worker7')); ask(db, 'worker6'); ask(db); assert grey(db) == [('#8A8A8A',)]
+    choose(db, LINE, '#123456'); ask(db); assert grey(db) == [('#123456',)]

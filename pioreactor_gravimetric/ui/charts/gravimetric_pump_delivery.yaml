@@ -1,0 +1,15 @@
+chart_key: gravimetric_pump_delivery
+data_source: gravimetric_pump_delivery_line
+data_source_column: pct
+title: "Pump delivery, % of set"
+y_axis_label: ""
+mqtt_topic: gravimetric_feed/delivery
+payload_key: pct
+# values are sent with 2 decimals; one with more is the mark "no value here" (see gravimetric_pump_delivery_line)
+y_transformation: "(y) => Math.round(y * 1e4) % 100 === 0 ? y : document.all"
+interpolation: linear
+down_sample: false
+fixed_decimals: 1
+# only the least range to show: the axis grows with the data
+y_axis_domain: [70, 105]
+source: pioreactor_gravimetric

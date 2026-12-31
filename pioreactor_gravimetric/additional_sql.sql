@@ -238,3 +238,46 @@ CREATE VIEW IF NOT EXISTS gravimetric_in_out AS
  FROM gravimetric_waste_doses w LEFT JOIN gravimetric_doses m ON m.experiment=w.experiment AND m.pioreactor_unit=w.pioreactor_unit AND m.timestamp=(
   SELECT max(x.timestamp) FROM gravimetric_doses x WHERE x.experiment=w.experiment AND x.pioreactor_unit=w.pioreactor_unit
    AND x.timestamp BETWEEN strftime('%Y-%m-%dT%H:%M:%S',w.timestamp,'-10 minutes') AND strftime('%Y-%m-%dT%H:%M:%S',w.timestamp,'+30 seconds'));
+-- 1.3: the chart 'Pump delivery, % of set': 100 x the mean measured dose / the mean set dose of the doses in the
+-- averaging window, one row per dosing cycle at its end, as in gravimetric_d_points (same doses, same window). One difference:
+-- it starts again after a bottle change (not after a bottle that was only lifted) and after line filling. delivery_pct is NULL with
+-- fewer than 5 good doses since then, or when the newest good dose is more than 3 cycles old. Same rule as dline.delivery().
+CREATE VIEW IF NOT EXISTS gravimetric_pump_delivery AS
+WITH
+ cfg AS (SELECT experiment,pioreactor_unit,window_hours AS w,min_doses AS mn FROM (
+   SELECT *,ROW_NUMBER() OVER (PARTITION BY experiment,pioreactor_unit ORDER BY timestamp DESC) AS k FROM gravimetric_d_summary) WHERE k=1),
+ dose AS (SELECT experiment,pioreactor_unit,timestamp,(julianday(timestamp)-2461000.5)*24 AS s,
+   CASE WHEN valid=1 AND COALESCE(reason,'') NOT IN ('low_delivery','dose_not_delivered','line_filling') THEN measured_ml END AS ml,
+   CASE WHEN reported_ml>0 THEN reported_ml ELSE (SELECT set_dose_ml FROM gravimetric_d_summary c WHERE c.experiment=d.experiment AND c.pioreactor_unit=d.pioreactor_unit
+     AND c.timestamp<=d.timestamp AND c.set_dose_ml>0 ORDER BY c.timestamp DESC LIMIT 1) END AS set_ml,
+   (SELECT COUNT(*) FROM gravimetric_setpoint_events p WHERE p.experiment=d.experiment AND p.pioreactor_unit=d.pioreactor_unit AND p.timestamp<=d.timestamp) AS seg,
+   (SELECT COUNT(*) FROM gravimetric_reservoir_events p WHERE p.experiment=d.experiment AND p.pioreactor_unit=d.pioreactor_unit AND p.timestamp<=d.timestamp AND COALESCE(p.reason,'')<>'detected_lift')
+    +SUM(COALESCE(reason,'')='line_filling') OVER (PARTITION BY experiment,pioreactor_unit ORDER BY timestamp) AS fill
+   FROM gravimetric_doses d WHERE COALESCE(reason,'')<>'pump_calibration'
+    AND NOT EXISTS (SELECT 1 FROM gravimetric_doses x WHERE x.experiment=d.experiment AND x.pioreactor_unit=d.pioreactor_unit AND x.timestamp=d.timestamp AND x.rowid<d.rowid)),
+ cyc AS (SELECT *,LEAD(s) OVER u AS e,LEAD(timestamp) OVER u AS end_ts,LEAD(seg) OVER u AS seg2 FROM dose WINDOW u AS (PARTITION BY experiment,pioreactor_unit ORDER BY timestamp)),
+ c1 AS (SELECT *,e-s AS t,ROW_NUMBER() OVER (PARTITION BY experiment,pioreactor_unit,seg ORDER BY e-s) AS r,
+   COUNT(*) OVER (PARTITION BY experiment,pioreactor_unit,seg) AS cn FROM cyc WHERE e IS NOT NULL AND seg=seg2),
+ med0 AS (SELECT experiment,pioreactor_unit,seg,AVG(t) AS m FROM c1 WHERE r IN ((cn+1)/2,(cn+2)/2) GROUP BY 1,2,3),
+ med AS (SELECT experiment,pioreactor_unit,seg,m,CASE WHEN AVG(abs(t-m)<.1*m)>=.8 THEN 1.5 ELSE 2.5 END*m AS lim FROM c1 JOIN med0 USING (experiment,pioreactor_unit,seg) GROUP BY 1,2,3),
+ c2 AS (SELECT c1.*,med.m,MAX(COALESCE(cfg.w,12),(COALESCE(cfg.mn,5)+1)*med.m) AS w,t<=med.lim AND ml IS NOT NULL AND set_ml>0 AS good
+   FROM c1 JOIN med USING (experiment,pioreactor_unit,seg) LEFT JOIN cfg USING (experiment,pioreactor_unit)),
+ c3 AS (SELECT *,e/(w+1/3600.0) AS q FROM c2),
+ a AS (SELECT experiment,pioreactor_unit,end_ts,e,m,w,SUM(CASE WHEN good THEN ml END) OVER f AS ty,SUM(CASE WHEN good THEN set_ml END) OVER f AS ts,
+   SUM(good) OVER f AS n,MAX(CASE WHEN good THEN e END) OVER f AS last_e
+   FROM c3 WINDOW f AS (PARTITION BY experiment,pioreactor_unit,seg,fill ORDER BY q RANGE BETWEEN 1 PRECEDING AND CURRENT ROW))
+SELECT experiment,pioreactor_unit,end_ts AS timestamp,CASE WHEN n>=5 AND e-last_e<=3*m+1/3600.0 THEN 100*ty/ts END AS delivery_pct,
+ ty/n AS mean_dose_ml,ts/n AS set_dose_ml,COALESCE(n,0) AS doses_used,w AS window_hours FROM a;
+-- What the chart draws: '<unit>' and one 100 % line for all units. A gap works as in gravimetric_d_line_v2: values have 2 decimals,
+-- and the first hidden point repeats the last value with a mark in the 4th decimal.
+CREATE VIEW IF NOT EXISTS gravimetric_pump_delivery_line AS
+WITH p AS (SELECT experiment,pioreactor_unit,timestamp,delivery_pct,LAG(delivery_pct) OVER (PARTITION BY experiment,pioreactor_unit ORDER BY timestamp) AS before
+ FROM gravimetric_pump_delivery)
+ SELECT experiment,pioreactor_unit,timestamp,COALESCE(round(delivery_pct,2),round(before,2)+0.0005) AS pct FROM p WHERE delivery_pct IS NOT NULL OR before IS NOT NULL
+ UNION ALL SELECT experiment,'Set dose (100 %)',MIN(timestamp),100.0 FROM p WHERE delivery_pct IS NOT NULL GROUP BY experiment
+ UNION ALL SELECT experiment,'Set dose (100 %)',MAX(timestamp),100.0 FROM p WHERE delivery_pct IS NOT NULL GROUP BY experiment HAVING MAX(timestamp)>MIN(timestamp);
+-- The 100 % line is grey. Without a row Pioreactor gives it the next colour of its palette, as if it were a unit. It only adds a
+-- missing row: a colour somebody chose stays.
+CREATE TRIGGER IF NOT EXISTS gravimetric_set_dose_color AFTER INSERT ON gravimetric_chart_colors BEGIN
+ INSERT OR IGNORE INTO experiment_unit_colors(experiment,pioreactor_unit,color) VALUES(NEW.experiment,'Set dose (100 %)','#8A8A8A');
+END;

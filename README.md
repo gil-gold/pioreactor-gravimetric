@@ -33,7 +33,7 @@ only when no experiment runs on it: step 2 stops every running activity.
    ```
 3. Check it with `tools/verify_install.py` from this repository. `errors` must be empty (use `--role leader` on the leader):
    ```bash
-   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.4
+   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.3.0
    ```
 On the leader, the installation adds its own tables to the Pioreactor database. Uninstalling
 (`pio plugins uninstall pioreactor-gravimetric`) does not delete measurements, settings or calibrations.
@@ -102,6 +102,9 @@ the mean D, the doubling time (ln 2 / D, valid only at steady state) and the bot
 ### Chart and export
 - **Effective dilution rate D (1/h)** on the Overview page shows the effective D in the colour of the unit, and the set D in a
   lighter shade. A gap means that there was no D to trust.
+- **Pump delivery, % of set** shows the mean measured dose as a percentage of the set dose, over the same averaging time. One line per
+  unit, and a grey line at 100 %. It starts again after a bottle change or line filling, once there are 5 good doses. Weak and
+  unmeasured doses are left out, as in D, so an interrupted feed is a gap here and `LOW FEED` on the card.
 - The **Export data** page has six datasets that start with *Gravimetric*: doses, effective D, D as shown, events, bottle
   weight, and media in vs waste out.
 - A dose that could not be measured is an **empty value with a reason, never 0**.
@@ -128,12 +131,15 @@ the mean D, the doubling time (ln 2 / D, valid only at steady state) and the bot
 - Tested with a chemostat automation. With a turbidostat that slows down a lot, D can be a few percent high or disappear for a while.
 - **Not tested:** several units with scales at the same time, and a second scale under the waste bottle
   (`pio run gravimetric_waste`), which was only simulated.
-- The page of a single Pioreactor shows the effective D without the set D, and pointing at a gap in a chart shows `NaN`. Both come
-  from the Pioreactor UI.
-- **Before you update the Pioreactor software**, remove the trigger that colours the set D line, and install the plugin again
+- The page of a single Pioreactor shows the charts without the set D and without the 100 % line. Pointing at a line shows only its
+  value (the mean dose in mL, the number of doses and the uncertainty are in the *effective D* export), and pointing at a gap shows
+  `NaN`. All of this comes from the Pioreactor UI.
+- A bottle that is changed while `gravimetric_feed` is not running is not noticed. Start the job and switch on *Media scale: mark bottle
+  replaced* once.
+- **Before you update the Pioreactor software**, remove the two triggers that colour the set lines, and install the plugin again
   after the update. This does not delete data:
   ```bash
-  sqlite3 ~/.pioreactor/storage/pioreactor.sqlite "DROP TRIGGER IF EXISTS gravimetric_set_d_color;"
+  sqlite3 ~/.pioreactor/storage/pioreactor.sqlite "DROP TRIGGER IF EXISTS gravimetric_set_d_color; DROP TRIGGER IF EXISTS gravimetric_set_dose_color;"
   ```
 
 ## Settings file
@@ -155,7 +161,7 @@ pytest
 ```
 The tests run without a Pioreactor: its classes are replaced by small stand-ins. They do not replace a test on a real unit.
 The rule for D exists twice, in `dline.py` (the card) and in `additional_sql.sql` (the chart and the export). `tests/test_dline.py`
-checks that both give the same numbers, so change them together.
+checks that both give the same numbers, so change them together. The same holds for the pump delivery (`tests/test_delivery.py`).
 
 ## License
 MIT, see [LICENSE](https://github.com/gil-gold/pioreactor-gravimetric/blob/main/LICENSE).
