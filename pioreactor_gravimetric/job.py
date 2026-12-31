@@ -14,6 +14,7 @@ from . import history as _history
 
 PLUGIN='pioreactor_gravimetric'
 # Everything on the card that comes from the doses; cleared when it is no longer known.
+CI95=1.96                 # x the standard error = 95 % confidence interval (dline.std_error already includes Student t / 1.96)
 CARD_D=('effective_d_h','card_d','card_vs_set','card_doubling','card_dose','card_dose_sd','card_basis')
 
 
@@ -171,6 +172,8 @@ class GravimetricFeed(BackgroundJobContrib):
                 if 0<=age<self.engine.line_fill_s:
                     with self._lock:self.engine._last_reservoir_t=time.monotonic()-age
             except ValueError:pass
+        # no summary before the retained dosing settings had time to arrive: it would say 'no set D'
+        self._first_summary=time.monotonic()+self.setpoint_debounce_s+5
         self._restore_history()
         # The dosing setting of the last recorded change: a change made while the job was off, or in its
         # last seconds, is then seen and recorded at this start like any other.
@@ -500,10 +503,10 @@ class GravimetricFeed(BackgroundJobContrib):
     # ------------------------------------------------------------------ the chart
     # One chart, 'Dilution rate'. Pioreactor names and colours a line by the unit, so the effective D is
     # published as the unit itself (the unit's colour) and the set D as '<unit> | Set D' (level 2 of the
-    # topic). The history of both comes from the leader's view gravimetric_d_line; these are the live
+    # topic). The history of both comes from the leader's view gravimetric_d_line_v2; these are the live
     # points. Never send null: the page has no null check and the whole chart goes blank until it is
     # reloaded (seen in the real UI). When D stops being shown, one point with the gap mark of
-    # gravimetric_d_line is sent instead: the last D plus 0.0000005 (gravimetric_d.yaml draws no line there).
+    # gravimetric_d_line_v2 is sent instead: the last D plus 0.0000005 (gravimetric_d.yaml draws no line there).
     @staticmethod
     def _finite(v):
         return v is not None and not isinstance(v,bool) and isinstance(v,(int,float)) and math.isfinite(v)
@@ -530,7 +533,7 @@ class GravimetricFeed(BackgroundJobContrib):
             if r['hours']<need-1e-3:return f"Wait, {r['hours']:.{0 if need>=10 else 1}f} of {round(need,1):g} h"
             return f"Wait, {r['doses']} of {self.engine.min_events} doses"
         if r['status']=='uncertain':
-            u=r['uncertainty_pct'];return 'Uncertain' if u is None else f'Uncertain, \u00b1{u:.0f} %'
+            u=r['uncertainty_pct'];return 'Uncertain' if u is None else f'Uncertain, \u00b1{CI95*u:.0f} %'
         return None
 
     def _feed_run(self):
@@ -579,17 +582,17 @@ class GravimetricFeed(BackgroundJobContrib):
         ok=r['status']=='ok';d=r['effective_d_h'];u=r['uncertainty_pct'];n=r['doses']
         dec=4 if ok and d<1 else 3
         self._set('effective_d_h',round(d,6) if ok else None)
-        # measured and target D in one field (user, 29.12). The +- is the SD of the doses, as D: how much the feed varies from
-        # dose to dose. No-break spaces: the card breaks the line only before the target. How sure the mean is (standard error) decides whether D is shown at all, and is in the Export.
+        # measured and target D in one field (user, 29.12). The +- is the 95 % confidence interval of the mean (user, 30.12); the
+        # spread of the single doses is next to their number. No-break spaces: the card breaks the line only before the target.
         target=f'(target\u00a0{sd:.4f})' if sd else ''
-        self._set('card_d',(f"{d:.{dec}f}\u00a0\u00b1\u00a0{d*r['sd_ml']/r['mean_ml']:.{dec}f} "+target).strip() if ok else f'\u2014 {target}' if target else None)
+        self._set('card_d',(f"{d:.{dec}f}\u00a0\u00b1\u00a0{d*CI95*u/100:.{dec}f} "+target).strip() if ok else f'\u2014 {target}' if target else None)
         self._set('card_vs_set',None if not sd else (f'{sd:.4f}'+(f' ({100*(d/sd-1):+.0f} %)' if ok else '')).replace('-','\u2212'))
-        self._set('card_doubling',f'{math.log(2)/d:.1f} \u00b1 {math.log(2)/d*u/100:.1f}' if ok else None)
+        self._set('card_doubling',f'{math.log(2)/d:.1f} \u00b1 {math.log(2)/d*CI95*u/100:.1f}' if ok else None)
         ml=self._exchange_ml;enough=n>=3
         self._set('card_dose',(f"{r['mean_ml']:.3f}"+(f', set {ml:.3f}' if self._finite(ml) and ml>0 else '')) if enough else None)
         self._set('card_dose_sd',f"{r['sd_ml']:.3f}" if enough else None)
         h=r['hours'];part=f'{h:.0f} h' if r['window_h']>=1 else f'{60*h:.0f} min'   # less than the averaging time at first
-        self._set('card_basis',(f'{n}' if n==r['doses_total'] else f"{n} of {r['doses_total']}")+f' doses in {part}' if r['doses_total'] else None)
+        self._set('card_basis',(f'{n}' if n==r['doses_total'] else f"{n} of {r['doses_total']}")+f' doses in {part}'+(f" (dose\u00a0SD\u00a0{100*r['sd_ml']/r['mean_ml']:.0f}\u00a0%)" if enough and r['mean_ml']>0 else '') if r['doses_total'] else None)
 
     def _publish_record(self,suffix,rec):
         self.publish(f'pioreactor/{self.unit}/{self.experiment}/{self.job_name}/{suffix}',json.dumps(rec,separators=(',',':')),qos=1)
@@ -734,7 +737,7 @@ class GravimetricFeed(BackgroundJobContrib):
                 self._next_weight=now+float(self.cfg.get('weight_interval_s',300))
             auto=self.engine.auto_reservoir;self.engine.auto_reservoir=[]
             doses=self._collect_doses()
-            if now>=self._next_summary and self._receiving:
+            if now>=max(self._next_summary,self._first_summary) and self._receiving:
                 self.engine.flush();r=self.engine.summary(now);sd=self.set_d_h;end=self.engine.last_cycle_end()
                 self._next_summary=now+float(self.cfg.get('publish_interval_s',900));self._last_summary_t=now
         for ev in auto:self._auto_reservoir_event(ev)

@@ -80,7 +80,7 @@ def test_invalid_records_store_null_never_zero():
 def test_the_chart_reads_an_existing_view_and_the_topic_the_job_publishes():
     db = _db(); (f,) = (PKG / 'ui' / 'charts').glob('*.yaml'); c = _yaml(f)
     assert c['source'] == 'pioreactor_gravimetric' and {'timestamp', 'experiment', 'pioreactor_unit', c['data_source_column']} <= _cols(db, c['data_source'])
-    assert (c['data_source'], c['mqtt_topic'], c['payload_key']) == ('gravimetric_d_line', 'gravimetric_feed/dilution', 'd_h')
+    assert (c['data_source'], c['mqtt_topic'], c['payload_key']) == ('gravimetric_d_line_v2', 'gravimetric_feed/dilution', 'd_h')
     assert 'dilution' not in {s for s, _, _ in SINKS}                                     # live points are not stored
 
 

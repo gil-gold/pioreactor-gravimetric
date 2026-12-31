@@ -33,7 +33,7 @@ only when no experiment runs on it: step 2 stops every running activity.
    ```
 3. Check it with `tools/verify_install.py` from this repository. `errors` must be empty (use `--role leader` on the leader):
    ```bash
-   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.3
+   /opt/pioreactor/venv/bin/python3 verify_install.py --role worker --expect 1.2.4
    ```
 On the leader, the installation adds its own tables to the Pioreactor database. Uninstalling
 (`pio plugins uninstall pioreactor-gravimetric`) does not delete measurements, settings or calibrations.
@@ -80,12 +80,12 @@ line full: when it had to fill again, we saw weak or empty doses that began 2 to
 | Field | Example | Meaning |
 |---|---|---|
 | Media scale: status | `Measuring` | What is happening now, see below |
-| Media scale: D (1/h), mean ± SD | `0.0231 ± 0.0010 (target 0.0273)` | The measured mean D, the standard deviation between the doses (as D), and the D that is set in the dosing automation. Without a measured D it shows `— (target 0.0273)` |
-| Media scale: D is based on | `17 doses in 9 h` | How many doses are in the mean, and the hours they cover. `16 of 17 doses` means that one was left out |
+| Media scale: D (1/h), mean ± 95% CI | `0.0222 ± 0.0006 (target 0.0273)` | The measured mean D, its 95% confidence interval (how well the mean is known), and the D that is set in the dosing automation. Without a measured D it shows `— (target 0.0273)` |
+| Media scale: D is based on | `17 doses in 9 h (dose SD 6 %)` | How many doses are in the mean, the hours they cover, and how much single doses differ from each other (standard deviation). `16 of 17 doses` means that one was left out |
 | Media scale: averaging time | `12 h` | The only setting. Longer is smoother, but slower to follow a real change |
 
-The first three fields cannot be edited (Pioreactor draws every value on a grey background). The mean dose, the uncertainty of the
-mean D (standard error), the doubling time (ln 2 / D, valid only at steady state) and the bottle weight are in the export.
+The first three fields cannot be edited (Pioreactor draws every value on a grey background). The mean dose, the standard error of
+the mean D, the doubling time (ln 2 / D, valid only at steady state) and the bottle weight are in the export.
 
 ### The status
 | Status | What to do |
@@ -94,7 +94,7 @@ mean D (standard error), the doubling time (ln 2 / D, valid only at steady state
 | `Wait, ...`, `Starting`, `Set D changed`, `Bottle changed` | Wait. The text says how much is missing |
 | `Line filling (n)` | Weak doses after a bottle change. Keep an eye on it |
 | `LOW FEED (n)` | The culture gets too little. Check the bottle, the line and the pump, in this order |
-| `Uncertain, ±x %` | The doses vary too much, so D is hidden. Look for touching, wind, or a pulled tube |
+| `Uncertain, ±x %` | The 95% confidence interval is too wide, so D is hidden. Look for touching, wind, or a pulled tube |
 | `Irregular doses`, `No good doses` | See the column `reason` in the export |
 | `Set the volume` | Set the culture volume in Pioreactor |
 | `Scale unplugged`, `No scale data`, `Scale frozen`, `Scale error` | Check the cable and the wiring, then the experiment log |
@@ -113,8 +113,9 @@ mean D (standard error), the doubling time (ln 2 / D, valid only at steady state
 3. **Refused doses:** missing data, a knock, or a baseline that is not straight. **Weak doses** (below 60 % of the recent ones)
    are stored, but left out of D.
 4. **D** is the slope of the cumulative dose volume against the feeding time over the averaging time, divided by the culture volume.
-5. The uncertainty of D is the standard error of that slope, wider for few doses and for correlated errors. Above 10 % D is hidden.
-   The ± on the card is something else: the spread of the single doses.
+5. The uncertainty of D is the standard error of that slope, wider for few doses and for correlated errors. The card shows the 95%
+   confidence interval, 1.96 times the standard error. D is hidden when the standard error is above 10 % (an interval of about ±20 %).
+   The interval covers only the scatter between doses, not the calibration of the scale or the culture volume.
 6. When the set D changes, the calculation starts again.
 
 ## Limits
@@ -142,7 +143,7 @@ Stop and start Gravimetric feed after editing it. The useful ones:
 | Key | Meaning |
 |---|---|
 | `density_g_ml` | Density of the medium |
-| `max_uncertainty_pct` | D is hidden above this uncertainty (10) |
+| `max_uncertainty_pct` | D is hidden above this standard error, in % (10) |
 | `deviation_warn_pct` | Warn in the log about a lasting difference from the set D (10; 0 = off) |
 | `line_fill_h` | Hours after a bottle change in which weak doses count as line filling (12) |
 | `raw_log_path` | Write the raw readings to this file, one row per second (off) |

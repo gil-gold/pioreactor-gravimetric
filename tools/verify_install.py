@@ -2,11 +2,11 @@
 """Post-install verification for pioreactor-gravimetric.
 
   # Worker (non-live) or Leader, read-only:
-  python3 verify_install.py --role worker --expect 1.2.3 --output verify_worker.json
-  python3 verify_install.py --role leader --expect 1.2.3 --output verify_leader.json
+  python3 verify_install.py --role worker --expect 1.2.4 --output verify_worker.json
+  python3 verify_install.py --role leader --expect 1.2.4 --output verify_leader.json
 
   # Leader only, OPTIONAL, WRITES test rows to the leader DB (needs explicit approval):
-  python3 verify_install.py --role leader --expect 1.2.3 \
+  python3 verify_install.py --role leader --expect 1.2.4 \
       --selftest-unit <NON-LIVE worker> --live-unit <LIVE worker> \
       --selftest-experiment _grav_selftest_YYYYMMDD
 
@@ -27,7 +27,7 @@ DIST = 'pioreactor-gravimetric'; PKG = 'pioreactor_gravimetric'
 TABLES = ('gravimetric_doses', 'gravimetric_d_summary', 'gravimetric_reservoir_mass', 'gravimetric_reservoir_events',
           'gravimetric_setpoint_events', 'gravimetric_chart_colors', 'gravimetric_waste_doses', 'gravimetric_waste_mass', 'gravimetric_in_out',
           'gravimetric_feed_rates', 'gravimetric_doses_pw', 'gravimetric_feed_rates_pw', 'gravimetric_d_quality', 'gravimetric_dose_flags',  # data of development builds, still read
-          'gravimetric_d_points', 'gravimetric_d_line', 'gravimetric_d_log', 'gravimetric_events',                       # views: chart and export
+          'gravimetric_d_points', 'gravimetric_d_line_v2', 'gravimetric_d_log', 'gravimetric_events',                       # views: chart and export
           'gravimetric_d_layers', 'gravimetric_pct_nominal', 'gravimetric_feed_summary', 'gravimetric_d_chart', 'gravimetric_dilution')  # views of development builds
 LEGACY_DISTS = ('pioreactor-gravimetric-handoff',)   # development name; must be uninstalled first
 # contract test: equals the yaml files the wheel ships
@@ -86,7 +86,7 @@ def selftest(db_path, unit, live_unit, experiment, publish, wait_s=20.0, poll=1.
             d = con.execute('SELECT valid, measured_ml FROM gravimetric_doses WHERE experiment=? AND pioreactor_unit=?', (experiment, unit)).fetchall()
             s = con.execute('SELECT status, effective_d_h, mean_dose_ml FROM gravimetric_d_summary WHERE experiment=? AND pioreactor_unit=?', (experiment, unit)).fetchall()
             lg = con.execute('SELECT status, effective_d_h FROM gravimetric_d_log WHERE experiment=? AND pioreactor_unit=?', (experiment, unit)).fetchall()
-            pc = con.execute("SELECT COUNT(*) FROM gravimetric_d_line WHERE experiment=? AND (pioreactor_unit=? OR pioreactor_unit LIKE ?)", (experiment, unit, unit + ' | %')).fetchone()[0]
+            pc = con.execute("SELECT COUNT(*) FROM gravimetric_d_line_v2 WHERE experiment=? AND (pioreactor_unit=? OR pioreactor_unit LIKE ?)", (experiment, unit, unit + ' | %')).fetchone()[0]
         finally:
             con.close()
         if d and s:
@@ -173,7 +173,7 @@ def run(role, expect, db_path=None, cli=True, selftest_args=None, publish=defaul
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument('--role', choices=('leader', 'worker'), required=True); p.add_argument('--expect', default='1.2.3')
+    p.add_argument('--role', choices=('leader', 'worker'), required=True); p.add_argument('--expect', default='1.2.4')
     p.add_argument('--db'); p.add_argument('--no-cli', action='store_true'); p.add_argument('--output', default='gravimetric_verify.json')
     p.add_argument('--selftest-unit'); p.add_argument('--live-unit'); p.add_argument('--selftest-experiment')
     a = p.parse_args(argv)

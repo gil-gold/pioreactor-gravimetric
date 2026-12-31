@@ -318,7 +318,7 @@ def test_reader_end_to_end_records_parse_into_sql_with_null_for_invalid():
         sched += [(s, lambda j: j._on_pwm(_msg({'channels': {'3': 100}}))), (s + .2, lambda j: j._on_dose(_msg({'event': 'add_media', 'volume_change': .3}))),
                   (s + 2, lambda j: j._on_pwm(_msg({'channels': {}})))]
     sched.append((3000, lambda j: j._on_pwm(_msg({'channels': {'3': 100}}))))   # closes dose 4
-    fake = _FakeSerial(job, clock, mass, 3010, sched); job.SerialJSON = fake
+    fake = _FakeSerial(job, clock, mass, 3030, sched); job.SerialJSON = fake
     j._reader_ref = fake; fake.j = j
     j._reader()
     assert j.measurement_status != 'reader_error', j.logger.msgs

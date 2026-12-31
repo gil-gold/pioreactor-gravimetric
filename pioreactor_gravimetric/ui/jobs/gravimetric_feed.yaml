@@ -10,7 +10,7 @@ published_settings:
     display: true
     editable: false
   - key: card_d
-    label: "Media scale: D (1/h), mean ± SD"
+    label: "Media scale: D (1/h), mean ± 95% CI"
     type: string
     display: true
     editable: false

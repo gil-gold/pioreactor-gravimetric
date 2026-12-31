@@ -8,7 +8,7 @@ from __future__ import annotations
 import click
 from pioreactor.whoami import get_unit_name, get_assigned_experiment_name
 from pioreactor.cli.run import run
-from .job import GravimetricFeed
+from .job import CI95, GravimetricFeed
 
 
 class GravimetricWaste(GravimetricFeed):
@@ -39,7 +39,7 @@ class GravimetricWaste(GravimetricFeed):
         super()._fault(status);self._set('card_rate',None)
     def _summary(self,r,sd,end,ser):
         ok=r['status'] in ('ok','no_culture_volume');n=r['doses']
-        self._set('card_rate',f"{r['rate_ml_h']:.3f} \u00b1 {r['rate_ml_h']*r['sd_ml']/r['mean_ml']:.3f}" if ok else None)
+        self._set('card_rate',f"{r['rate_ml_h']:.3f} \u00b1 {CI95*r['se_ml_h']:.3f}" if ok else None)
         self._set('card_dose',f"{r['mean_ml']:.3f}" if n>=3 else None)
         self._status('ok' if ok else r['status'],None if ok else self._status_text(r))
 

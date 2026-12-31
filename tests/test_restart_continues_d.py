@@ -144,3 +144,10 @@ def test_an_invalid_dose_stays_invalid_and_is_never_zero():
 
 def test_no_file_behaves_as_before():
     r = Rig(); assert not r.j.engine.doses and r.j._next_summary == 0
+
+
+def test_the_first_summary_waits_for_the_retained_dosing_settings():
+    """1.2.4: a summary before they arrive has no set D and would put a gap in the set D line."""
+    r = Rig.__new__(Rig); r.t = 0.0; r.dose = .27; r.cfg = jc._cfg(min_events=5, window_hours=1); r.level = 300.0; r.rnd = random.Random(1); r.set = (.3, 10.0, 'chemostat')
+    r.settings = lambda: None; r.start(); r.pwm(False); r.run(12); assert not r.summaries()
+    del r.settings; r.settings(); r.run(10); s = r.summaries(); assert len(s) == 1 and s[0]['set_d_h'] == pytest.approx(.09)

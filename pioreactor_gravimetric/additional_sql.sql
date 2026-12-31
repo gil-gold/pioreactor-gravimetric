@@ -182,13 +182,20 @@ SELECT experiment,pioreactor_unit,end_ts AS timestamp,CASE WHEN status='ok' AND 
 -- joins the points on both sides. So values are given with 5 decimals, and the first hidden point
 -- repeats the last D with a mark in the 7th decimal; the chart's y_transformation turns a marked
 -- point into a gap. The mark exists in this drawing view only: no table and no export has it.
-CREATE VIEW IF NOT EXISTS gravimetric_d_line AS
+-- 1.2.4: the set D line does not depend on the scale or on restarts of this job. It breaks only where a summary
+-- says that there is no set D (dosing off, or not a chemostat) and none comes back within an hour. The rows of
+-- 1.0-1.1 are not used for a break: they could be written before the job had read the dosing settings.
+-- A new name (it was gravimetric_d_line in 1.2.0-1.2.3), because a view that exists is not replaced.
+CREATE VIEW IF NOT EXISTS gravimetric_d_line_v2 AS
  SELECT experiment,pioreactor_unit,timestamp,COALESCE(round(effective_d_h,5),round(before,5)+0.0000005) AS d_h FROM (
   SELECT *,LAG(effective_d_h) OVER (PARTITION BY experiment,pioreactor_unit ORDER BY timestamp) AS before FROM gravimetric_d_points)
   WHERE effective_d_h IS NOT NULL OR before IS NOT NULL
  UNION ALL SELECT experiment,pioreactor_unit||' | Set D',timestamp,COALESCE(round(set_d_h,5),round(before,5)+0.0000005) FROM (
   SELECT experiment,pioreactor_unit,timestamp,set_d_h,LAG(set_d_h) OVER (PARTITION BY experiment,pioreactor_unit ORDER BY timestamp) AS before FROM (
-   SELECT experiment,pioreactor_unit,timestamp,set_d_h FROM gravimetric_d_summary UNION ALL SELECT experiment,pioreactor_unit,timestamp,set_d_h FROM gravimetric_feed_rates_pw
+   SELECT experiment,pioreactor_unit,timestamp,set_d_h FROM gravimetric_d_summary s WHERE set_d_h>0 OR NOT EXISTS (
+     SELECT 1 FROM gravimetric_d_summary n WHERE n.experiment=s.experiment AND n.pioreactor_unit=s.pioreactor_unit AND n.set_d_h>0
+      AND n.timestamp>s.timestamp AND n.timestamp<strftime('%Y-%m-%dT%H:%M:%S',s.timestamp,'+1 hour'))
+   UNION ALL SELECT experiment,pioreactor_unit,timestamp,set_d_h FROM gravimetric_feed_rates_pw WHERE set_d_h>0
    -- a change of the set D is a vertical step: the old value up to the moment of the change
    UNION ALL SELECT experiment,pioreactor_unit,timestamp,previous_set_d_h FROM gravimetric_setpoint_events WHERE previous_set_d_h>0))
   WHERE set_d_h>0 OR before>0;

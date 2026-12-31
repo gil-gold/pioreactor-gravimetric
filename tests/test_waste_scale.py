@@ -141,7 +141,7 @@ def test_records_reach_their_own_tables_and_the_in_out_view():
             if s == 'dose': row['timestamp'] = f'2026-12-29T{k:02d}:33:00.000Z'; k += 1        # the simulation's clock is not the wall clock
             jc.insert(db, table, **row)
     n = db.execute('select count(*) from gravimetric_waste_doses').fetchone()[0]; assert n >= 4
-    assert db.execute('select count(*) from gravimetric_doses').fetchone()[0] == 0 and db.execute('select count(*) from gravimetric_d_line').fetchone()[0] == 0
+    assert db.execute('select count(*) from gravimetric_doses').fetchone()[0] == 0 and db.execute('select count(*) from gravimetric_d_line_v2').fetchone()[0] == 0
     ts, out = db.execute('select timestamp,measured_ml from gravimetric_waste_doses where valid=1 limit 1').fetchone()
     from datetime import datetime, timedelta
     m = (datetime.fromisoformat(ts.replace('Z', '+00:00')) - timedelta(minutes=1)).isoformat().replace('+00:00', 'Z')

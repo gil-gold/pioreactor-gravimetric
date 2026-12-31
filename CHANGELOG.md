@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.4
+- The ± next to D on the card is now the 95% confidence interval of the mean D. It was the standard deviation between doses, which now
+  stands next to the number of doses. The calculation of D and the exported data did not change.
+- The set D line in the chart no longer breaks when this job restarts or the dosing stops for a short time. It breaks only when there
+  is no set D for an hour or more (dosing off, or not a chemostat).
+
 ## 1.2.3
 - The D chart starts at 0, so a change of a few percent no longer looks like a large drop. No change in the measurement.
 

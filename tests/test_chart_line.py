@@ -1,4 +1,4 @@
-"""The one chart: the history (view gravimetric_d_line, through the SQL of Pioreactor's own chart route), the live
+"""The one chart: the history (view gravimetric_d_line_v2, through the SQL of Pioreactor's own chart route), the live
 points of the job, and the y_transformation that turns a mark or a missing value into a gap. A hidden D is a gap,
 never 0 and never a line drawn across. Off-target: the page itself is not run here."""
 import json, math, shutil, subprocess, sys
@@ -39,7 +39,7 @@ def lines(db): c = chart(); return time_series(db, c['data_source'], c['data_sou
 # ------------------------------------------------------------------ the yaml
 def test_the_chart_file():
     c = chart()
-    assert (c['chart_key'], c['data_source'], c['data_source_column'], c['mqtt_topic'], c['payload_key']) == ('gravimetric_d', 'gravimetric_d_line', 'd_h', 'gravimetric_feed/dilution', 'd_h')
+    assert (c['chart_key'], c['data_source'], c['data_source_column'], c['mqtt_topic'], c['payload_key']) == ('gravimetric_d', 'gravimetric_d_line_v2', 'd_h', 'gravimetric_feed/dilution', 'd_h')
     assert c['down_sample'] is False                  # down-sampling could drop the marks and draw a line across a gap
     assert c['y_transformation'] == '(y) => Math.round(y * 1e7) % 100 === 0 ? y : document.all'         # drawn() above is this expression
     assert (PKG / 'additional_config.ini').read_text().split() == ['[ui.overview.charts]', 'gravimetric_d=1']
@@ -145,3 +145,31 @@ def test_no_chart_point_is_ever_null():
     assert len(pts) > 10 and all(isinstance(p['d_h'], float) and math.isfinite(p['d_h']) and p['d_h'] > 0 and p['timestamp'] for p in pts)
     gaps = [drawn(v) is GAP for v in own]; assert sum(gaps) >= 3 and not any(a and b for a, b in zip(gaps, gaps[1:]))        # each time one mark, never two in a row
     assert not any(drawn(p['d_h']) is GAP for p in live(j, True))
+
+
+def set_line(db): return [(p['x'], drawn(p['y'])) for p in lines(db)['u | Set D']]
+
+
+def test_a_missing_set_d_for_less_than_an_hour_does_not_break_its_line():
+    """A restart of the job or a short stop of the dosing (seen on 29.12: two breaks in a set D that never changed)."""
+    db = leader_db(); feed(db, n=2)
+    for h, d in ((1, .027), (2, None), (2.2, None), (2.5, .027), (3, .027)): summary(db, h, d)
+    assert GAP not in [v for _, v in set_line(db)] and {v for _, v in set_line(db)} == {.027}
+
+
+def test_a_long_stop_of_the_dosing_is_one_gap_from_its_first_moment():
+    db = leader_db(); feed(db, n=2)
+    for h, d in ((1, .027), (2, None), (2.5, None), (3, None), (3.5, .027)): summary(db, h, d)
+    assert set_line(db)[-3:] == [(stamp(1), .027), (stamp(2), GAP), (stamp(3.5), .027)]
+
+
+def test_a_missing_set_d_in_the_rows_of_1_1_does_not_break_the_line():
+    db = leader_db(); feed(db, n=2)
+    for h, d in ((1, .027), (2, None), (6, .027)): insert(db, 'gravimetric_feed_rates_pw', experiment='e', pioreactor_unit='u', timestamp=stamp(h), status='warming_up', set_d_h=d)
+    assert GAP not in [v for _, v in set_line(db)]
+
+
+def test_doses_that_could_not_be_measured_do_not_touch_the_set_d_line():
+    db = leader_db(); feed(db, bad=set(range(20, 40)))
+    for h in range(1, 30): summary(db, h, .027)
+    s = lines(db); assert GAP in [drawn(p['y']) for p in s['u']] and GAP not in [v for _, v in set_line(db)]

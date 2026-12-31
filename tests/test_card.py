@@ -47,16 +47,29 @@ def test_the_card_shows_only_four_fields():
 def test_values_when_d_is_known():
     j = _job()[3]; j._exchange_ml = .3; j._show(result(), .0273)
     assert card(j) | {'card_status': None, 'card_set_d': None, 'card_weight': None} == {
-        'card_status': None, 'card_set_d': None, 'card_weight': None, 'card_d': f'0.0234{NB}{PM}{NB}0.0028 (target{NB}0.0273)', 'card_vs_set': f'0.0273 ({MINUS}14 %)', 'card_doubling': f'29.6 {PM} 0.9',
-        'card_dose': '0.254, set 0.300', 'card_dose_sd': '0.030', 'card_basis': '22 doses in 12 h'}
+        'card_status': None, 'card_set_d': None, 'card_weight': None, 'card_d': f'0.0234{NB}{PM}{NB}0.0014 (target{NB}0.0273)', 'card_vs_set': f'0.0273 ({MINUS}14 %)', 'card_doubling': f'29.6 {PM} 1.7',
+        'card_dose': '0.254, set 0.300', 'card_dose_sd': '0.030', 'card_basis': f'22 doses in 12 h (dose{NB}SD{NB}12{NB}%)'}
     j._show(result(effective_d_h=.03), .0273); assert j.card_vs_set == '0.0273 (+10 %)'
-    j._exchange_ml = None; j._show(result(), None); assert j.card_vs_set is None and j.card_dose == '0.254' and j.card_d == f'0.0234{NB}{PM}{NB}0.0028'      # no set D: no target
+    j._exchange_ml = None; j._show(result(), None); assert j.card_vs_set is None and j.card_dose == '0.254' and j.card_d == f'0.0234{NB}{PM}{NB}0.0014'      # no set D: no target
+
+
+def test_the_interval_is_the_95_percent_interval_of_the_mean():
+    """Not the SD of the doses; the label says so, and for steady doses it equals Student t x the standard error."""
+    from pioreactor_gravimetric import dline
+    y = {s['key']: s for s in ui()['published_settings']}; assert '95% CI' in y['card_d']['label'] and 'SD' not in y['card_d']['label']
+    j = _job()[3]; f = lambda **k: (j._show(result(**k), .0273), float(j.card_d.split(PM)[1].split(' (')[0]))[1]
+    assert f() == pytest.approx(1.96 * .03 * .0234, abs=5e-5) and f(sd_ml=.3) == f()                       # only the standard error counts
+    assert 1.96 * dline.t_factor(21) == pytest.approx(2.080, abs=.002)                                   # t(0.975, 21)
+
+
+def test_no_dose_spread_from_too_few_doses():
+    j = _job()[3]; j._show(result(status='collecting', effective_d_h=None, doses=2, doses_total=2, hours=1.1), .0273); assert j.card_basis == '2 doses in 1 h'
 
 
 def test_a_d_over_less_than_the_averaging_time_says_so():
     j = _job()[3]
     for h, text in ((7.1, '13 doses in 7 h'), (10.7, '13 doses in 11 h'), (11.5, '13 doses in 12 h')):
-        j._show(result(hours=h, doses=13, doses_total=13, window_h=12.), .0273); assert j.card_basis == text
+        j._show(result(hours=h, doses=13, doses_total=13, window_h=12.), .0273); assert j.card_basis.split(' (')[0] == text
 
 
 @pytest.mark.parametrize('status', ['collecting', 'uncertain', 'irregular', 'no_recent_good_dose', 'no_culture_volume'])
@@ -64,13 +77,13 @@ def test_hidden_values_are_empty_and_never_zero(status):
     j = _job()[3]; j._show(result(), .0273); j._show(result(status=status, effective_d_h=None, doses=0, doses_total=0, mean_ml=None, sd_ml=None, hours=0, uncertainty_pct=None), .0273)
     assert all(getattr(j, k) is None for k in sys.modules['pioreactor_gravimetric.job'].CARD_D if k not in ('card_vs_set', 'card_d')) and j.card_vs_set == '0.0273' and j.card_d == f'\u2014 (target{NB}0.0273)'   # the target is still told
     j._show(result(status=status, effective_d_h=None, doses=4, doses_total=6), .0273)        # the doses are still told
-    assert j.effective_d_h is None and j.card_d == f'\u2014 (target{NB}0.0273)' and j.card_vs_set == '0.0273' and j.card_doubling is None and j.card_dose and j.card_basis == '4 of 6 doses in 12 h'
+    assert j.effective_d_h is None and j.card_d == f'\u2014 (target{NB}0.0273)' and j.card_vs_set == '0.0273' and j.card_doubling is None and j.card_dose and j.card_basis == f'4 of 6 doses in 12 h (dose{NB}SD{NB}12{NB}%)'
 
 
 def test_the_status_says_what_is_missing():
     j = _job()[3]; s = j._status_text; c = lambda **k: s(result(status='collecting', **k))
     assert c(hours_needed=None) == 'Wait, first doses' and c(hours=3.1) == 'Wait, 3.1 of 6 h' and c(hours=7, doses=3) == 'Wait, 3 of 5 doses'
-    assert s(result(status='uncertain', uncertainty_pct=12.4)) == f'Uncertain, {PM}12 %' and s(result(status='uncertain', uncertainty_pct=None)) == 'Uncertain'
+    assert s(result(status='uncertain', uncertainty_pct=12.4)) == f'Uncertain, {PM}24 %' and s(result(status='uncertain', uncertainty_pct=None)) == 'Uncertain'
     j._status('ok', s(result())); assert j.card_status == 'Measuring' and j.measurement_status == 'ok'
 
 
@@ -88,7 +101,7 @@ def test_every_text_fits_the_field():
     for d, u in ((.0012, 10), (.0234, 3), (.9999, 10), (1.234, 9.9), (12.345, 10)):
         for ml, sd in ((.0123, .0004), (.3, .1), (12.345, 1.234)):
             j._exchange_ml = ml; j._show(result(effective_d_h=d, uncertainty_pct=u, mean_ml=ml, sd_ml=sd, doses=2879, doses_total=2880, hours=48), .01); texts += [v for k, v in card(j).items() if k not in ('card_status',) and v]
-    assert max(texts, key=len) and all(len(line) <= MAX for t in texts for line in t.replace(' (target', '\n(target').replace(' doses in', '\ndoses in').split('\n')), sorted(texts, key=len)[-3:]
+    assert max(texts, key=len) and all(len(line) <= MAX for t in texts for line in t.replace(' (target', '\n(target').replace(' doses in', '\ndoses in').replace(' (dose', '\n(dose').split('\n')), sorted(texts, key=len)[-3:]
 
 
 # ------------------------------------------------------------------ in a run
@@ -96,8 +109,8 @@ def test_the_card_of_a_steady_run():
     r = fresh(BASE()); r.start(); assert r.j.card_status == 'Starting' and r.j.card_d is None
     r.pwm(False); r.run(60); c = card(r.j)
     assert c['card_status'] == 'Measuring' and c['card_set_d'] == '0.0900' and c['card_d'].startswith('0.0808') and c['card_vs_set'] == f'0.0900 ({MINUS}10 %)'
-    assert c['card_dose'] == '0.270, set 0.300' and re.fullmatch(r'\d (of \d )?doses in 1 h', c['card_basis']) and re.fullmatch(r'29\d\.\d', c['card_weight'])
-    assert all(len(line) <= MAX for v in c.values() if v for line in v.replace(' (target', '\n(target').split('\n'))      # the target may go to a second line
+    assert c['card_dose'] == '0.270, set 0.300' and re.fullmatch(r'\d (of \d )?doses in 1 h( \(dose\xa0SD\xa0\d+\xa0%\))?', c['card_basis']) and re.fullmatch(r'29\d\.\d', c['card_weight'])
+    assert all(len(line) <= MAX for v in c.values() if v for line in v.replace(' (target', '\n(target').replace(' (dose', '\n(dose').split('\n'))      # the target and the dose SD may go to a second line
 
 
 def test_the_mean_dose_and_its_sd_are_those_of_the_stored_doses():
@@ -145,4 +158,4 @@ def test_waiting_for_a_long_time_is_shown_in_whole_hours():
     j = _job()[3]; assert j._status_text(result(status='collecting', hours=10.2, hours_needed=12)) == 'Wait, 10 of 12 h'
     # fast doses, seen on a Pioreactor as 'Wait, 0.2 of 0.2 h' and '2 of 2 (0 of 0.5 h)'
     assert j._status_text(result(status='collecting', hours=.167, hours_needed=.25)) == 'Wait, 10 of 15 min'
-    for h, text in ((.17, '3 doses in 10 min'), (.5, '3 doses in 30 min')): j._show(result(hours=h, doses=3, doses_total=3, window_h=.5), .18); assert j.card_basis == text
+    for h, text in ((.17, '3 doses in 10 min'), (.5, '3 doses in 30 min')): j._show(result(hours=h, doses=3, doses_total=3, window_h=.5), .18); assert j.card_basis.split(' (')[0] == text

@@ -1,12 +1,12 @@
 chart_key: gravimetric_d
-data_source: gravimetric_d_line
+data_source: gravimetric_d_line_v2
 data_source_column: d_h
 # the unit is in the title: an axis label would be drawn over the 4-decimal numbers of the axis
 title: "Effective dilution rate D (1/h)"
 y_axis_label: ""
 mqtt_topic: gravimetric_feed/dilution
 payload_key: d_h
-# D is sent with 5 decimals; a point with more is the mark "no D here" (see gravimetric_d_line), and so is
+# D is sent with 5 decimals; a point with more is the mark "no D here" (see gravimetric_d_line_v2), and so is
 # a missing live value. document.all breaks the line like null does, but the tooltip then says NaN and not 0.
 y_transformation: "(y) => Math.round(y * 1e7) % 100 === 0 ? y : document.all"
 interpolation: linear

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pioreactor-gravimetric"
-version = "1.2.3"
+version = "1.2.4"
 description = "Weigh the media bottle of a Pioreactor: measure every dose and show the effective dilution rate"
 readme = "README.md"
 requires-python = ">=3.10"
