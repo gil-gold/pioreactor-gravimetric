@@ -9,7 +9,7 @@ measures it. It only reads: it never runs a pump and never changes the experimen
 ![Fields of the plugin on the Pioreactor card](https://raw.githubusercontent.com/gil-gold/pioreactor-gravimetric/main/docs/images/card.png)
 ![Chart: effective D and set D](https://raw.githubusercontent.com/gil-gold/pioreactor-gravimetric/main/docs/images/chart.png)
 
-*Screenshots of version 1.2.2 with a simulated scale.*
+*Version 1.2.4 in a real run (the unit is renamed). In the gaps of the effective D the measurement was interrupted by our own tests.*
 
 ## What you need
 - Pioreactor software **26.13**. Other versions were not tested.
